@@ -1,0 +1,25 @@
+# WSL Zone.Identifier junk files
+*:Zone.Identifier
+
+# Environment variables (secrets)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Dependencies
+node_modules/
+
+# Build output
+build/
+dist/
+
+# Firebase
+.firebase/
+firebase-debug.log
+
+# Misc
+.parallel-git/
+.DS_Store
+*.log

@@ -1,0 +1,123 @@
+@use "../../styles/variables" as *;
+
+.sidebar{
+    display: flex;
+    flex: 0.3;
+    height: 100vh;
+    color: #fff;
+    // background-color: rgb(31, 15, 49); //Todo:later to home
+    // background-image: linear-gradient(90deg, rgba(145, 62, 255, 1) 52%, rgba(69, 98, 255, 1));
+    .sidebarLeft {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background-color: $color-bg-sidebar-left;
+        padding: 7px 15px;
+
+        .serverIcon{
+            width: 60px;
+            height: 60px;
+            background-color: $color-bg-sidebar-left;
+            border-radius: 9999px;
+            margin-bottom: 10px;
+            position: relative;
+
+            img {
+                position: absolute;
+                width: 50px;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+            }
+        }
+    }
+
+    .sidebarRight{
+        background-color: $color-bg-sidebar;
+        width: 300px;
+        position: relative;
+        flex-grow: 1;
+
+        .sidebarTop{
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        .sidebarChannels{
+            padding: 13px;
+
+            .sidebarChannelsHeader{
+                color: #fff;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-top: 5px;
+
+                .sidebarHeader{
+                    display: flex;
+                }
+
+                .sidebarAddIcon{
+                    cursor: pointer;
+                }
+            }
+
+            .sidebarStatus {
+                color: $color-text-muted;
+                font-size: 0.85rem;
+                padding: 8px 20px;
+            }
+
+            .sidebarError {
+                color: $color-error;
+                font-size: 0.85rem;
+                padding: 8px 20px;
+            }
+        }
+
+        .sidebarFooter{
+            position: absolute;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 93%;
+            padding-bottom: 10px;
+            border-top: 1px solid $color-border-muted;
+            margin-left: -3px;
+
+
+            .sidebarAccount{
+                display: flex;
+                align-items: center;
+
+                img{
+                    width: 40px;
+                    border-radius: 50%;
+                }
+                
+                .accountName {
+                    margin-left: 5px;
+
+                    h4{
+                        color: white;
+                        font-weight: 500;
+                    }
+
+                    span{
+                        color: $color-border-muted;
+                    }
+                }
+            }
+
+            .sidebarVoice{
+                display: flex;
+                align-items: center;
+                color: $color-border-muted;
+            }
+        }
+    }
+}

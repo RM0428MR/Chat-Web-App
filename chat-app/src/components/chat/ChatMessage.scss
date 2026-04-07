@@ -1,0 +1,19 @@
+@use "../../styles/variables" as *;
+
+.message{
+    display: flex;
+    align-items: center;
+    padding: 15px;
+    color: white;
+    margin-bottom: 15px;
+
+    .messageInfo{
+        padding: 20px 20px 20px 10px;
+    }
+
+    .messageTimestamp{
+        color: $color-text-muted;
+        margin-left: 20px;
+        font-size: 16px;
+    }
+}
