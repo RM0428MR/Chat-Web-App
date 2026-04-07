@@ -1,0 +1,81 @@
+@use "../../styles/variables" as *;
+
+.chat{
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    background-color: $color-bg-main;
+    height: 100vh;
+
+    .chatMessage{
+        flex: 1;
+        overflow-y: auto;
+        scroll-behavior: smooth;
+    }
+
+    .chatEmpty,
+    .chatLoading,
+    .chatError {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: $color-text-muted;
+
+        p {
+            font-size: 1.1rem;
+        }
+    }
+
+    .chatError p {
+        color: $color-error;
+    }
+
+    .chatSendError {
+        padding: 8px 20px;
+
+        p {
+            color: $color-error;
+            font-size: 0.85rem;
+        }
+    }
+
+    .chatInput{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 15px;
+        background-color: $color-bg-input;
+        border-radius: 5px;
+        margin: 20px;
+        color: lightgray;
+
+        form{
+            flex-grow: 1;
+            input {
+                padding: 15px;
+                background: transparent;
+                border: none;
+                outline: none;
+                color: white;
+                font-size: large;
+                width: 100%;
+
+                &:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
+                }
+            }
+
+            .chatInputButton{
+                display: none;
+            }
+        }
+
+        .chatInputIcons{
+            .MuiSvgIcon-root{
+                padding: 5px;
+            }
+        }
+    }
+}

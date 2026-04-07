@@ -1,0 +1,38 @@
+@use "../../styles/variables" as *;
+
+.login{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 100vh;
+    gap: 30px;
+
+    button{
+        width: 200px;
+        background-color: $color-button-bg;
+        color: $color-button-text;
+        font-weight: 800;
+
+        &:hover{
+            opacity: 0.8;
+            color: $color-button-text;
+        }
+    }
+
+
+    .loginLogo{
+        img{
+            object-fit: cover;
+            height: 150px;
+        }
+    }
+
+    .loginError {
+        color: $color-error;
+        font-size: 0.9rem;
+        max-width: 300px;
+        text-align: center;
+    }
+}

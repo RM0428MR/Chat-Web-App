@@ -1,0 +1,50 @@
+@use "../../styles/variables" as *;
+
+.chatHeader{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding-top: 10px;
+
+    .chatHeaderLeft{
+        padding-left: 15px;
+
+        .chatHeaderHash{
+            color: $color-text-muted;
+            padding-right: 7px;
+        }
+
+        h3{
+            color: white;
+            display: flex;
+        }
+    }
+
+    .chatHeaderRight{
+        padding-right: 15px;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        color: $color-text-muted;
+
+        .chatHeaderSearch{
+            display: flex;
+            align-items: center;
+            background-color: $color-bg-search;
+            padding: 3px;
+            border-radius: 3px;
+
+            input{
+                background: transparent;
+                outline: none;
+                color: white;
+                border: none;
+            }
+
+            .MuiSvgIcon-root{
+                cursor: pointer;
+            }
+        }
+    }
+}

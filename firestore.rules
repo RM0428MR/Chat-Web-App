@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // チャンネル: 認証済みユーザーのみ読み書き可能
+    match /channels/{channelId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.channelName is string
+                    && request.resource.data.channelName.size() > 0
+                    && request.resource.data.channelName.size() <= 100;
+      allow update, delete: if false;
+
+      // メッセージ: 認証済みユーザーのみ読み書き可能
+      match /messages/{messageId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+                      && request.resource.data.message is string
+                      && request.resource.data.message.size() > 0
+                      && request.resource.data.message.size() <= 2000
+                      && request.resource.data.user.uid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // その他のコレクションはアクセス拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
