@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+          cache-dependency-path: chat-app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: chat-app
+      - run: pnpm lint
+        working-directory: chat-app
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+          cache-dependency-path: chat-app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: chat-app
+      - run: pnpm test:run --coverage
+        working-directory: chat-app
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+          cache-dependency-path: chat-app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: chat-app
+      - run: pnpm build
+        working-directory: chat-app
+        env:
+          VITE_FIREBASE_API_KEY: "dummy"
+          VITE_FIREBASE_AUTH_DOMAIN: "dummy"
+          VITE_FIREBASE_PROJECT_ID: "dummy"
+          VITE_FIREBASE_STORAGE_BUCKET: "dummy"
+          VITE_FIREBASE_MESSAGING_SENDER_ID: "dummy"
+          VITE_FIREBASE_APP_ID: "dummy"
