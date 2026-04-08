@@ -1,123 +1,218 @@
-@use "../../styles/variables" as *;
+.sidebar {
+  display: flex;
+  flex-shrink: 0;
+  height: 100vh;
+  color: var(--color-text-primary);
 
-.sidebar{
+  .sidebarLeft {
     display: flex;
-    flex: 0.3;
-    height: 100vh;
-    color: #fff;
-    // background-color: rgb(31, 15, 49); //Todo:later to home
-    // background-image: linear-gradient(90deg, rgba(145, 62, 255, 1) 52%, rgba(69, 98, 255, 1));
-    .sidebarLeft {
+    flex-direction: column;
+    align-items: center;
+    background-color: var(--color-surface-sidebar-left);
+    padding: 7px 15px;
+
+    .serverIcon {
+      width: 60px;
+      height: 60px;
+      background-color: var(--color-surface-sidebar-left);
+      border-radius: var(--radius-full);
+      margin-bottom: 10px;
+      position: relative;
+
+      img {
+        position: absolute;
+        width: 50px;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+      }
+    }
+  }
+
+  .sidebarRight {
+    background-color: var(--color-surface-sidebar);
+    width: 300px;
+    position: relative;
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+
+    .sidebarTop {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-5);
+      border-bottom: 1px solid var(--color-border-default);
+
+      h3 {
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-bold);
+      }
+    }
+
+    .sidebarChannels {
+      padding: var(--space-3);
+      flex: 1;
+      overflow-y: auto;
+
+      .sidebarChannelsHeader {
         display: flex;
-        flex-direction: column;
+        justify-content: space-between;
         align-items: center;
-        background-color: $color-bg-sidebar-left;
-        padding: 7px 15px;
+        margin-top: 5px;
 
-        .serverIcon{
-            width: 60px;
-            height: 60px;
-            background-color: $color-bg-sidebar-left;
-            border-radius: 9999px;
-            margin-bottom: 10px;
-            position: relative;
+        .sidebarHeader {
+          display: flex;
+          align-items: center;
 
-            img {
-                position: absolute;
-                width: 50px;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%);
-            }
+          h4 {
+            font-size: var(--font-size-sm);
+            font-weight: var(--font-weight-medium);
+            text-transform: uppercase;
+            color: var(--color-text-muted);
+            letter-spacing: 0.05em;
+          }
         }
+      }
+
+      .sidebarAddButton {
+        background: none;
+        border: none;
+        color: var(--color-text-muted);
+        cursor: pointer;
+        padding: var(--space-1);
+        min-width: 32px;
+        min-height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--radius-sm);
+
+        &:hover {
+          color: var(--color-text-primary);
+          background-color: var(--color-surface-channel-hover);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--color-accent-primary);
+          outline-offset: 2px;
+        }
+      }
+
+      .sidebarChannelList {
+        list-style: none;
+        padding: 0;
+        margin: var(--space-2) 0;
+      }
+
+      .sidebarStatus {
+        color: var(--color-text-muted);
+        font-size: var(--font-size-sm);
+        padding: var(--space-2) var(--space-5);
+      }
+
+      .sidebarError {
+        color: var(--color-accent-error);
+        font-size: var(--font-size-sm);
+        padding: var(--space-2) var(--space-5);
+      }
     }
 
-    .sidebarRight{
-        background-color: $color-bg-sidebar;
-        width: 300px;
-        position: relative;
-        flex-grow: 1;
+    .sidebarFooter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3);
+      border-top: 1px solid var(--color-border-default);
 
-        .sidebarTop{
-            color: #fff;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 20px;
+      .sidebarAccount {
+        display: flex;
+        align-items: center;
+
+        .sidebarAvatarButton {
+          background: none;
+          border: none;
+          padding: 0;
+          cursor: pointer;
+          border-radius: 50%;
+
+          &:focus-visible {
+            outline: 2px solid var(--color-accent-primary);
+            outline-offset: 2px;
+          }
+
+          img {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+          }
         }
 
-        .sidebarChannels{
-            padding: 13px;
+        .accountName {
+          margin-left: var(--space-2);
 
-            .sidebarChannelsHeader{
-                color: #fff;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-top: 5px;
+          h4 {
+            font-weight: var(--font-weight-medium);
+            font-size: var(--font-size-sm);
+          }
 
-                .sidebarHeader{
-                    display: flex;
-                }
-
-                .sidebarAddIcon{
-                    cursor: pointer;
-                }
-            }
-
-            .sidebarStatus {
-                color: $color-text-muted;
-                font-size: 0.85rem;
-                padding: 8px 20px;
-            }
-
-            .sidebarError {
-                color: $color-error;
-                font-size: 0.85rem;
-                padding: 8px 20px;
-            }
+          span {
+            color: var(--color-text-muted);
+            font-size: var(--font-size-xs);
+          }
         }
+      }
 
-        .sidebarFooter{
-            position: absolute;
-            bottom: 0;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            width: 93%;
-            padding-bottom: 10px;
-            border-top: 1px solid $color-border-muted;
-            margin-left: -3px;
+      .sidebarVoice {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
 
+        .sidebarIconButton {
+          background: none;
+          border: none;
+          color: var(--color-text-muted);
+          cursor: pointer;
+          padding: var(--space-1);
+          min-width: 32px;
+          min-height: 32px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: var(--radius-sm);
 
-            .sidebarAccount{
-                display: flex;
-                align-items: center;
+          &:hover {
+            color: var(--color-text-primary);
+            background-color: var(--color-surface-channel-hover);
+          }
 
-                img{
-                    width: 40px;
-                    border-radius: 50%;
-                }
-                
-                .accountName {
-                    margin-left: 5px;
-
-                    h4{
-                        color: white;
-                        font-weight: 500;
-                    }
-
-                    span{
-                        color: $color-border-muted;
-                    }
-                }
-            }
-
-            .sidebarVoice{
-                display: flex;
-                align-items: center;
-                color: $color-border-muted;
-            }
+          &:focus-visible {
+            outline: 2px solid var(--color-accent-primary);
+            outline-offset: 2px;
+          }
         }
+      }
     }
+  }
+}
+
+// モバイル対応
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: var(--z-sidebar-overlay);
+    transform: translateX(-100%);
+    transition: transform var(--duration-normal) var(--easing-standard);
+
+    &.sidebar--open {
+      transform: translateX(0);
+    }
+
+    .sidebarLeft {
+      display: none;
+    }
+  }
 }
