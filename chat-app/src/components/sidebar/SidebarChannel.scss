@@ -1,26 +1,40 @@
-@use "../../styles/variables" as *;
+.sidebarChannel {
+  margin-top: 2px;
 
-.sidebarChannel{
-    padding-left: 20px;
-    margin-top: 2px;
+  .sidebarChannelButton {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    background: none;
+    border: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-md);
+    cursor: pointer;
+    border-radius: var(--radius-md);
+    text-align: left;
+    font-family: var(--font-family-base);
 
-    h4{
-        color: $color-text-muted;
-        display: flex;
-        align-items: center;
-        padding: 5px;
-        font-size: 1.1rem;
-        cursor: pointer;
+    &:hover {
+      color: var(--color-text-primary);
+      background-color: var(--color-surface-channel-hover);
+    }
 
-    &:hover{
-        color: #fff;
-        background-color: $color-channel-hover;
-        border-radius: 7px;
-        }
+    &:focus-visible {
+      outline: 2px solid var(--color-accent-primary);
+      outline-offset: -2px;
+    }
+
+    &--active {
+      color: var(--color-text-primary);
+      background-color: var(--color-surface-channel-hover);
+      font-weight: var(--font-weight-medium);
     }
 
     .sidebarChannelHash {
-        font-size: 22px;
-        padding-right: 10px;
+      font-size: 22px;
+      padding-right: 10px;
+      color: var(--color-text-muted);
     }
+  }
 }
