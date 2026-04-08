@@ -3,28 +3,128 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // チャンネル: 認証済みユーザーのみ読み書き可能
-    match /channels/{channelId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-                    && request.resource.data.channelName is string
-                    && request.resource.data.channelName.size() > 0
-                    && request.resource.data.channelName.size() <= 100;
-      allow update, delete: if false;
+    function isSignedIn() {
+      return request.auth != null;
+    }
 
-      // メッセージ: 認証済みユーザーのみ読み書き可能
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isChannelMember(channelId) {
+      let ch = get(/databases/$(database)/documents/channels/$(channelId)).data;
+      return isSignedIn() && ch.members[request.auth.uid] == true;
+    }
+
+    function isPublicChannel(channelId) {
+      let ch = get(/databases/$(database)/documents/channels/$(channelId)).data;
+      return ch.isPublic == true;
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if isSignedIn();
+
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(["displayName", "photoUrl", "createdAt", "updatedAt"])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 32;
+
+      allow update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(["displayName", "photoUrl", "updatedAt"])
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 32;
+
+      allow delete: if false;
+    }
+
+    // ---------- channels ----------
+    match /channels/{channelId} {
+      // 一覧取得はクライアント側でメンバーシップ / isPublic フィルタを行う。
+      // Firestore Rules はフィルタではないため、クエリ全体が拒否されるのを防ぐ。
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(["channelName", "description", "createdBy", "members", "archived", "isPublic", "isDM", "createdAt", "lastMessageAt"])
+        && request.resource.data.channelName is string
+        && request.resource.data.channelName.size() >= 1
+        && request.resource.data.channelName.size() <= 100
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.members[request.auth.uid] == true
+        && request.resource.data.archived == false
+        && request.resource.data.isPublic in [true, false];
+
+      allow update: if isSignedIn()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
+
+      // ---------- messages ----------
       match /messages/{messageId} {
-        allow read: if request.auth != null;
-        allow create: if request.auth != null
-                      && request.resource.data.message is string
-                      && request.resource.data.message.size() > 0
-                      && request.resource.data.message.size() <= 2000
-                      && request.resource.data.user.uid == request.auth.uid;
-        allow update, delete: if false;
+        allow read: if isSignedIn()
+          && (isChannelMember(channelId) || isPublicChannel(channelId));
+
+        allow create: if isSignedIn()
+          && (isChannelMember(channelId) || isPublicChannel(channelId))
+          && request.resource.data.keys().hasOnly(["text", "author", "mentioned", "edited", "deleted", "createdAt", "updatedAt"])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.author.uid == request.auth.uid
+          && request.resource.data.author.keys().hasOnly(["uid", "displayName", "photoUrl"])
+          && request.resource.data.edited == false
+          && request.resource.data.deleted == false;
+
+        allow update: if isSignedIn()
+          && (isChannelMember(channelId) || isPublicChannel(channelId))
+          && resource.data.author.uid == request.auth.uid
+          && request.resource.data.author == resource.data.author
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (
+            // 編集
+            (request.resource.data.edited == true
+              && request.resource.data.deleted == false
+              && request.resource.data.text.size() >= 1
+              && request.resource.data.text.size() <= 2000)
+            ||
+            // 論理削除
+            (request.resource.data.deleted == true)
+          );
+
+        allow delete: if false;
+
+        // ---------- reactions ----------
+        match /reactions/{reactionId} {
+          allow read: if isSignedIn()
+            && (isChannelMember(channelId) || isPublicChannel(channelId));
+
+          allow create: if isSignedIn()
+            && (isChannelMember(channelId) || isPublicChannel(channelId))
+            && request.resource.data.keys().hasOnly(["emoji", "uid", "displayName"])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.emoji is string
+            && request.resource.data.emoji.size() >= 1
+            && request.resource.data.emoji.size() <= 10;
+
+          allow delete: if isSignedIn()
+            && resource.data.uid == request.auth.uid;
+
+          allow update: if false;
+        }
       }
     }
 
-    // その他のコレクションはアクセス拒否
+    // ---------- metrics (観測性) ----------
+    match /metrics/{day} {
+      allow read: if false;
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // ---------- デフォルト拒否 ----------
     match /{document=**} {
       allow read, write: if false;
     }
