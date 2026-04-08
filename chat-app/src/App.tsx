@@ -1,105 +1,161 @@
 import { useEffect } from "react";
+import { Routes, Route, Navigate, useParams } from "react-router-dom";
 import "./App.scss";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import Chat from "./components/chat/Chat";
 import Sidebar from "./components/sidebar/Sidebar";
 import Login from "./components/login/Login";
+import NotFoundPage from "./components/pages/NotFoundPage";
+import SettingsPage from "./components/pages/SettingsPage";
+import ToastContainer from "./components/toast/ToastContainer";
+import CreateChannelModal from "./components/modal/CreateChannelModal";
 import { auth, isFirebaseConfigured, getMissingFirebaseKeys } from "./firebase";
 import { login, logout } from "./features/userSlice";
+import { setChannelInfo } from "./features/channelSlice";
 import { ErrorBoundary } from "react-error-boundary";
 import { ErrorFallBack } from "./utils/ErrorFallBack";
 
 /** Firebase 未設定時に表示するセットアップガイド */
 const FirebaseSetupGuide = () => {
-  const missing = getMissingFirebaseKeys();
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        backgroundColor: "rgb(31, 15, 49)",
-        color: "#fff",
-        gap: "16px",
-        padding: "20px",
-        fontFamily: "'Noto Sans JP', sans-serif",
-      }}
-    >
-      <h2>Firebase の設定が必要です</h2>
-      <p style={{ color: "#7b7c85", maxWidth: 480, textAlign: "center" }}>
-        <code>.env.example</code> を参考に <code>.env</code> ファイルを作成し、
-        Firebase プロジェクトの設定値を記入してください。
-      </p>
-      <div
-        style={{
-          backgroundColor: "#1a1025",
-          borderRadius: 8,
-          padding: "16px 24px",
-          maxWidth: 480,
-          width: "100%",
-        }}
-      >
-        <p style={{ color: "#ff6b6b", fontSize: "0.85rem", marginBottom: 8 }}>
-          不足している環境変数:
-        </p>
-        <ul style={{ color: "#7b7c85", fontSize: "0.85rem", paddingLeft: 20 }}>
-          {missing.map((key) => (
-            <li key={key}>
-              <code>{key}</code>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p style={{ color: "#7b7c85", fontSize: "0.8rem" }}>
-        設定後、開発サーバーを再起動してください。
-      </p>
-    </div>
-  );
+    const missing = getMissingFirebaseKeys();
+    return (
+        <main className="setupGuide">
+            <h2>Firebase の設定が必要です</h2>
+            <p className="setupGuideDesc">
+                <code>.env.example</code> を参考に <code>.env</code> ファイルを作成し、
+                Firebase プロジェクトの設定値を記入してください。
+            </p>
+            <div className="setupGuideKeys">
+                <p className="setupGuideKeysTitle">不足している環境変数:</p>
+                <ul>
+                    {missing.map((key) => (
+                        <li key={key}>
+                            <code>{key}</code>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+            <p className="setupGuideHint">
+                設定後、開発サーバーを再起動してください。
+            </p>
+        </main>
+    );
+};
+
+/** URL パラメータからチャンネル ID を同期するラッパー */
+const ChannelPageWrapper = () => {
+    const { channelId } = useParams<{ channelId: string }>();
+    const dispatch = useAppDispatch();
+    const channels = useAppSelector((state) => state.channel);
+
+    useEffect(() => {
+        if (channelId && channelId !== channels.channelId) {
+            dispatch(setChannelInfo({ channelId, channelName: "" }));
+        }
+    }, [channelId, channels.channelId, dispatch]);
+
+    return (
+        <div className="channelPage">
+            <Sidebar />
+            <Chat />
+            <CreateChannelModal />
+        </div>
+    );
+};
+
+/** メインチャンネルページ（チャンネル未選択） */
+const MainPage = () => {
+    return (
+        <div className="channelPage">
+            <Sidebar />
+            <Chat />
+            <CreateChannelModal />
+        </div>
+    );
+};
+
+/** 認証ガード */
+const AuthGuard = ({ children }: { children: React.ReactNode }) => {
+    const user = useAppSelector((state) => state.user.user);
+
+    if (!user) {
+        return <Navigate to="/login" replace />;
+    }
+    return <>{children}</>;
 };
 
 function App() {
-  const user = useAppSelector((state) => state.user.user);
-  const dispatch = useAppDispatch();
+    const user = useAppSelector((state) => state.user.user);
+    const theme = useAppSelector((state) => state.ui.theme);
+    const dispatch = useAppDispatch();
 
-  useEffect(() => {
-    if (!isFirebaseConfigured()) return;
+    useEffect(() => {
+        if (!isFirebaseConfigured()) return;
 
-    const unsubscribe = auth.onAuthStateChanged((loginUser) => {
-      if (loginUser) {
-        dispatch(
-          login({
-            uid: loginUser.uid,
-            displayName: loginUser.displayName,
-            email: loginUser.email,
-            photo: loginUser.photoURL,
-          })
-        );
-      } else {
-        dispatch(logout());
-      }
-    });
+        const unsubscribe = auth.onAuthStateChanged((loginUser) => {
+            if (loginUser) {
+                dispatch(
+                    login({
+                        uid: loginUser.uid,
+                        displayName: loginUser.displayName,
+                        email: loginUser.email,
+                        photo: loginUser.photoURL,
+                    })
+                );
+            } else {
+                dispatch(logout());
+            }
+        });
 
-    return unsubscribe;
-  }, [dispatch]);
+        return unsubscribe;
+    }, [dispatch]);
 
-  if (!isFirebaseConfigured()) {
-    return <FirebaseSetupGuide />;
-  }
+    useEffect(() => {
+        document.documentElement.setAttribute("data-theme", theme);
+    }, [theme]);
 
-  return (
-    <div className="App">
-      {user ? (
-        <ErrorBoundary FallbackComponent={ErrorFallBack}>
-          <Sidebar />
-          <Chat />
-        </ErrorBoundary>
-      ) : (
-        <Login />
-      )}
-    </div>
-  );
+    if (!isFirebaseConfigured()) {
+        return <FirebaseSetupGuide />;
+    }
+
+    return (
+        <div className="App">
+            <ErrorBoundary FallbackComponent={ErrorFallBack}>
+                <Routes>
+                    <Route
+                        path="/login"
+                        element={user ? <Navigate to="/" replace /> : <Login />}
+                    />
+                    <Route
+                        path="/"
+                        element={
+                            <AuthGuard>
+                                <MainPage />
+                            </AuthGuard>
+                        }
+                    />
+                    <Route
+                        path="/channels/:channelId"
+                        element={
+                            <AuthGuard>
+                                <ChannelPageWrapper />
+                            </AuthGuard>
+                        }
+                    />
+                    <Route
+                        path="/settings"
+                        element={
+                            <AuthGuard>
+                                <SettingsPage />
+                            </AuthGuard>
+                        }
+                    />
+                    <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+            </ErrorBoundary>
+            <ToastContainer />
+        </div>
+    );
 }
 
 export default App;

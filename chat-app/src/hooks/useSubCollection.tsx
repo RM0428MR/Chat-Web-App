@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { collection, limitToLast, onSnapshot, orderBy, query, Timestamp } from "firebase/firestore";
+import { collection, onSnapshot, query, Timestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
-import { AuthUser, MessageDocument } from "../Types";
+import { Author, MessageDocument } from "../Types";
 
-/** 無料枠での読み取り数を抑えるため、直近メッセージのみ取得する */
 const MESSAGE_LIMIT = 50;
 
 interface UseSubCollectionResult {
@@ -33,31 +32,60 @@ const useSubCollection = (
         setError(null);
 
         const collectionRef = collection(db, collectionName, channelId, subCollectionName);
-        const collectionQuery = query(
-            collectionRef,
-            orderBy("timestamp", "asc"),
-            limitToLast(MESSAGE_LIMIT)
-        );
+        // 旧データに createdAt がない (timestamp フィールド) 可能性があるため
+        // orderBy なしで全件取得し、クライアント側でソート + 件数制限する
+        const collectionQuery = query(collectionRef);
 
         const unsubscribe = onSnapshot(
             collectionQuery,
             (snapshot) => {
                 const results: MessageDocument[] = snapshot.docs.map((doc) => {
                     const data = doc.data() as {
-                        timestamp?: Timestamp | null;
-                        message?: string;
-                        user?: AuthUser | null;
+                        createdAt?: Timestamp | null;
+                        timestamp?: Timestamp | null; // 旧フィールド名
+                        updatedAt?: Timestamp | null;
+                        text?: string;
+                        message?: string; // 旧フィールド名との互換性
+                        author?: Author | null;
+                        user?: { uid?: string; displayName?: string; photo?: string; photoUrl?: string } | null; // 旧フォーマット互換
+                        mentioned?: string[];
+                        edited?: boolean;
+                        deleted?: boolean;
                     };
+
+                    // 旧フォーマット(user)から新フォーマット(author)への互換変換
+                    let author: Author;
+                    if (data.author) {
+                        author = data.author;
+                    } else if (data.user) {
+                        author = {
+                            uid: data.user.uid ?? "",
+                            displayName: data.user.displayName ?? "不明なユーザー",
+                            photoUrl: data.user.photoUrl ?? data.user.photo ?? null,
+                        };
+                    } else {
+                        author = { uid: "", displayName: "不明なユーザー", photoUrl: null };
+                    }
 
                     return {
                         id: doc.id,
-                        timestamp: data.timestamp ?? null,
-                        message: data.message ?? "",
-                        user: data.user ?? null,
+                        text: data.text ?? data.message ?? "",
+                        author,
+                        mentioned: data.mentioned ?? [],
+                        edited: data.edited ?? false,
+                        deleted: data.deleted ?? false,
+                        createdAt: data.createdAt ?? data.timestamp ?? null,
+                        updatedAt: data.updatedAt ?? null,
                     };
                 });
 
-                setSubDocuments(results);
+                // createdAt 昇順でソートし、最新 MESSAGE_LIMIT 件に絞る
+                const sorted = results.sort((a, b) => {
+                    const aTime = a.createdAt?.toMillis() ?? 0;
+                    const bTime = b.createdAt?.toMillis() ?? 0;
+                    return aTime - bTime;
+                });
+                setSubDocuments(sorted.slice(-MESSAGE_LIMIT));
                 setLoading(false);
             },
             (err) => {
