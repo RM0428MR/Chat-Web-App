@@ -3,35 +3,67 @@ import NotificationsIcon from "@mui/icons-material/Notifications";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import SearchIcon from "@mui/icons-material/Search";
-import SendIcon from "@mui/icons-material/Send";
 import HelpIcon from "@mui/icons-material/Help";
+import MenuIcon from "@mui/icons-material/Menu";
+import { useAppDispatch } from "../../app/hooks";
+import { toggleSidebar } from "../../features/uiSlice";
 
 type Props = {
     channelName: string | null;
+    searchQuery: string;
+    onSearchChange: (query: string) => void;
 };
 
-const ChatHeader = ({ channelName }: Props) => {
+const ChatHeader = ({ channelName, searchQuery, onSearchChange }: Props) => {
+    const dispatch = useAppDispatch();
+
     return (
-        <div className="chatHeader">
+        <header className="chatHeader">
             <div className="chatHeaderLeft">
+                <button
+                    className="chatHeaderMenuButton"
+                    onClick={() => dispatch(toggleSidebar())}
+                    aria-label="サイドバーを開閉"
+                    type="button"
+                >
+                    <MenuIcon />
+                </button>
                 <h3>
-                    <span className="chatHeaderHash">#</span>
+                    <span className="chatHeaderHash" aria-hidden="true">
+                        #
+                    </span>
                     {channelName ?? "チャンネル未選択"}
                 </h3>
             </div>
 
             <div className="chatHeaderRight">
-                <NotificationsIcon />
-                <PushPinIcon />
-                <PeopleAltIcon />
+                <button className="chatHeaderIcon" aria-label="通知" type="button">
+                    <NotificationsIcon />
+                </button>
+                <button className="chatHeaderIcon" aria-label="ピン留め" type="button">
+                    <PushPinIcon />
+                </button>
+                <button className="chatHeaderIcon" aria-label="メンバー一覧" type="button">
+                    <PeopleAltIcon />
+                </button>
                 <div className="chatHeaderSearch">
-                    <input type="text" placeholder="検索" />
-                    <SearchIcon />
+                    <label htmlFor="header-search" className="srOnly">
+                        メッセージを検索
+                    </label>
+                    <input
+                        id="header-search"
+                        type="search"
+                        placeholder="検索"
+                        value={searchQuery}
+                        onChange={(e) => onSearchChange(e.target.value)}
+                    />
+                    <SearchIcon aria-hidden="true" />
                 </div>
-                <SendIcon />
-                <HelpIcon />
+                <button className="chatHeaderIcon" aria-label="ヘルプ" type="button">
+                    <HelpIcon />
+                </button>
             </div>
-        </div>
+        </header>
     );
 };
 
