@@ -1,38 +1,57 @@
-@use "../../styles/variables" as *;
+.login {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100vh;
+  gap: var(--space-5);
+  background-color: var(--color-surface-app);
 
-.login{
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    height: 100vh;
-    gap: 30px;
+  .loginTitle {
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
+    margin: 0;
+  }
 
-    button{
-        width: 200px;
-        background-color: $color-button-bg;
-        color: $color-button-text;
-        font-weight: 800;
+  .loginDesc {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-md);
+    margin: 0;
+  }
 
-        &:hover{
-            opacity: 0.8;
-            color: $color-button-text;
-        }
+  button {
+    width: 240px;
+    background-color: var(--color-button-bg);
+    color: var(--color-button-text);
+    font-weight: var(--font-weight-bold);
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-md);
+
+    &:hover {
+      opacity: 0.9;
     }
 
-
-    .loginLogo{
-        img{
-            object-fit: cover;
-            height: 150px;
-        }
+    &:focus-visible {
+      outline: 2px solid var(--color-accent-primary);
+      outline-offset: 2px;
     }
+  }
 
-    .loginError {
-        color: $color-error;
-        font-size: 0.9rem;
-        max-width: 300px;
-        text-align: center;
+  .loginLogo {
+    img {
+      object-fit: cover;
+      height: 150px;
+      border-radius: var(--radius-lg);
     }
+  }
+
+  .loginError {
+    color: var(--color-accent-error);
+    font-size: var(--font-size-sm);
+    max-width: 300px;
+    text-align: center;
+  }
 }

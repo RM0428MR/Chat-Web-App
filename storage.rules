@@ -1,0 +1,32 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // デフォルト拒否
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // チャンネル添付画像
+    match /channels/{channelId}/attachments/{fileName} {
+      // 認証済みユーザーなら読み取り可
+      allow read: if request.auth != null;
+
+      // 書き込み条件:
+      // 1. 認証済み
+      // 2. ファイルサイズ 5MB 以下
+      // 3. Content-Type が画像のみ (png, jpeg, webp)
+      allow write: if request.auth != null
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+
+    // ユーザーアバター
+    match /users/{userId}/avatar/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+                   && request.auth.uid == userId
+                   && request.resource.size < 2 * 1024 * 1024
+                   && request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+  }
+}

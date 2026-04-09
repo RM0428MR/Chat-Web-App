@@ -1,0 +1,18 @@
+pre-commit:
+  parallel: true
+  commands:
+    lint:
+      glob: "*.{ts,tsx,js,jsx}"
+      run: cd chat-app && pnpm lint
+
+pre-push:
+  commands:
+    test:
+      run: cd chat-app && pnpm test:run
+    build:
+      run: cd chat-app && pnpm build
+
+commit-msg:
+  commands:
+    commitlint:
+      run: cd chat-app && pnpm exec commitlint --edit {1}

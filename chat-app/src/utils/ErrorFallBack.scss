@@ -1,34 +1,37 @@
-@use "../styles/variables" as *;
-
 .errorFallback {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-    background-color: $color-bg-main;
-    color: #fff;
-    gap: 16px;
-    padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background-color: var(--color-surface-app);
+  color: var(--color-text-primary);
+  gap: var(--space-4);
+  padding: var(--space-5);
 
-    pre {
-        color: $color-error;
-        max-width: 80%;
-        overflow-wrap: break-word;
-        white-space: pre-wrap;
+  pre {
+    color: var(--color-accent-error);
+    max-width: 80%;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+  }
+
+  button {
+    padding: var(--space-3) var(--space-5);
+    background-color: var(--color-button-bg);
+    color: var(--color-button-text);
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-size: var(--font-size-md);
+
+    &:hover {
+      opacity: 0.9;
     }
 
-    button {
-        padding: 10px 24px;
-        background-color: $color-button-bg;
-        color: $color-button-text;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 1rem;
-
-        &:hover {
-            opacity: 0.8;
-        }
+    &:focus-visible {
+      outline: 2px solid var(--color-accent-primary);
+      outline-offset: 2px;
     }
+  }
 }

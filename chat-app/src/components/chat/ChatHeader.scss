@@ -1,50 +1,121 @@
-@use "../../styles/variables" as *;
+.chatHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border-default);
 
-.chatHeader{
+  .chatHeaderLeft {
+    padding-left: var(--space-4);
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding-top: 10px;
+    gap: var(--space-2);
 
-    .chatHeaderLeft{
-        padding-left: 15px;
+    .chatHeaderMenuButton {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      padding: var(--space-1);
+      min-width: 32px;
+      min-height: 32px;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
 
-        .chatHeaderHash{
-            color: $color-text-muted;
-            padding-right: 7px;
-        }
+      &:hover {
+        color: var(--color-text-primary);
+      }
 
-        h3{
-            color: white;
-            display: flex;
-        }
+      &:focus-visible {
+        outline: 2px solid var(--color-accent-primary);
+        outline-offset: 2px;
+      }
     }
 
-    .chatHeaderRight{
-        padding-right: 15px;
-        display: flex;
-        align-items: center;
-        gap: 13px;
-        color: $color-text-muted;
-
-        .chatHeaderSearch{
-            display: flex;
-            align-items: center;
-            background-color: $color-bg-search;
-            padding: 3px;
-            border-radius: 3px;
-
-            input{
-                background: transparent;
-                outline: none;
-                color: white;
-                border: none;
-            }
-
-            .MuiSvgIcon-root{
-                cursor: pointer;
-            }
-        }
+    .chatHeaderHash {
+      color: var(--color-text-muted);
+      padding-right: 7px;
     }
+
+    h3 {
+      display: flex;
+      align-items: center;
+      font-size: var(--font-size-md);
+    }
+  }
+
+  .chatHeaderRight {
+    padding-right: var(--space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+
+    .chatHeaderIcon {
+      background: none;
+      border: none;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      padding: var(--space-1);
+      min-width: 32px;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
+
+      &:hover {
+        color: var(--color-text-primary);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--color-accent-primary);
+        outline-offset: 2px;
+      }
+    }
+
+    .chatHeaderSearch {
+      display: flex;
+      align-items: center;
+      background-color: var(--color-surface-search);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-md);
+
+      input {
+        background: transparent;
+        outline: none;
+        color: var(--color-text-primary);
+        border: none;
+        font-family: var(--font-family-base);
+        font-size: var(--font-size-sm);
+        min-width: 120px;
+
+        &::placeholder {
+          color: var(--color-text-muted);
+        }
+      }
+
+      .MuiSvgIcon-root {
+        color: var(--color-text-muted);
+        cursor: pointer;
+      }
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .chatHeader {
+    .chatHeaderLeft .chatHeaderMenuButton {
+      display: flex;
+    }
+
+    .chatHeaderRight {
+      .chatHeaderSearch,
+      .chatHeaderIcon:not(:first-child) {
+        display: none;
+      }
+    }
+  }
 }
