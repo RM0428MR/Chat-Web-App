@@ -1,4 +1,7 @@
 import { Timestamp } from "firebase/firestore";
+import { z } from "zod";
+
+// --- Auth (Redux store 用 — email は Redux に残すが Firestore には書かない) ---
 
 export interface AuthUser {
     uid: string;
@@ -11,6 +14,17 @@ export interface UserState {
     user: AuthUser | null;
 }
 
+// --- Author (Firestore メッセージ埋め込み用 — PII 最小化) ---
+
+export const AuthorSchema = z.object({
+    uid: z.string().min(1),
+    displayName: z.string().min(1).max(32),
+    photoUrl: z.string().nullable(),
+});
+export type Author = z.infer<typeof AuthorSchema>;
+
+// --- Channel ---
+
 export interface ChannelState {
     channelId: string | null;
     channelName: string | null;
@@ -19,11 +33,42 @@ export interface ChannelState {
 export interface ChannelDocument {
     id: string;
     channelName: string;
+    description: string;
+    createdBy: string;
+    members: Record<string, boolean>;
+    archived: boolean;
+    isPublic: boolean;
+    isDM: boolean;
+    createdAt: Timestamp | null;
+    lastMessageAt: Timestamp | null;
 }
+
+// --- Message ---
 
 export interface MessageDocument {
     id: string;
-    timestamp: Timestamp | null;
+    text: string;
+    author: Author;
+    mentioned: string[];
+    edited: boolean;
+    deleted: boolean;
+    createdAt: Timestamp | null;
+    updatedAt: Timestamp | null;
+}
+
+// --- UI ---
+
+export type ThemeMode = "light" | "dark";
+
+export interface Toast {
+    id: string;
+    kind: "info" | "success" | "error";
     message: string;
-    user: AuthUser | null;
+}
+
+export interface UIState {
+    theme: ThemeMode;
+    sidebarOpen: boolean;
+    toasts: Toast[];
+    createChannelModalOpen: boolean;
 }

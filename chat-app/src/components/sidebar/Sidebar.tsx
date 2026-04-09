@@ -2,94 +2,159 @@ import { useState } from "react";
 import "./Sidebar.scss";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
+import ChatIcon from "@mui/icons-material/Chat";
 import SidebarChannel from "./SidebarChannel";
 import MicIcon from "@mui/icons-material/Mic";
 import HeadphonesIcon from "@mui/icons-material/Headphones";
 import SettingsIcon from "@mui/icons-material/Settings";
-import { auth, db } from "../../firebase";
-import { useAppSelector } from "../../app/hooks";
+import { useNavigate } from "react-router-dom";
+import { auth } from "../../firebase";
+import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import useCollection from "../../hooks/useCollection";
-import { addDoc, collection } from "firebase/firestore";
+import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import LightModeIcon from "@mui/icons-material/LightMode";
+import CreateDMModal from "../modal/CreateDMModal";
 
 const Sidebar = () => {
-  const user = useAppSelector((state) => state.user.user);
-  const { documents: channels, loading, error } = useCollection("channels");
-  const [addError, setAddError] = useState<string | null>(null);
+    const user = useAppSelector((state) => state.user.user);
+    const theme = useAppSelector((state) => state.ui.theme);
+    const dispatch = useAppDispatch();
+    const navigate = useNavigate();
+    const { documents: channels, loading, error } = useCollection("channels");
+    const [dmModalOpen, setDmModalOpen] = useState(false);
 
-  const addChannel = async () => {
-    setAddError(null);
-    const channelName = prompt("新しいチャンネルを作成")?.trim();
+    const publicChannels = channels.filter((ch) => !ch.isDM);
+    const dmChannels = channels.filter((ch) => ch.isDM);
 
-    if (channelName) {
-      try {
-        await addDoc(collection(db, "channels"), { channelName });
-      } catch (err) {
-        console.error("チャンネル作成に失敗:", err);
-        setAddError("チャンネルの作成に失敗しました。");
-      }
-    }
-  };
+    const handleAddChannel = () => {
+        dispatch(setCreateChannelModalOpen(true));
+    };
 
-  return (
-    <div className="sidebar">
-      <div className="sidebarLeft">
-        <div className="serverIcon">
-          <img src="/chat.jpg" alt="Chat app logo" />
-        </div>
-        <div className="serverIcon">
-          <img src="/logo192.png" alt="React logo" />
-        </div>
-      </div>
+    return (
+        <>
+            <nav className="sidebar" aria-label="チャンネル一覧">
+                <div className="sidebarLeft" aria-hidden="true">
+                    <div className="serverIcon">
+                        <img src="/chat.jpg" alt="Chat app logo" />
+                    </div>
+                </div>
 
-      <div className="sidebarRight">
-        <div className="sidebarTop">
-          <h3>Hello</h3>
-          <ExpandMoreIcon />
-        </div>
+                <div className="sidebarRight">
+                    <div className="sidebarTop">
+                        <h3>{user?.displayName ?? "Chat"}</h3>
+                        <ExpandMoreIcon aria-hidden="true" />
+                    </div>
 
-        <div className="sidebarChannels">
-          <div className="sidebarChannelsHeader">
-            <div className="sidebarHeader">
-              <ExpandMoreIcon />
-              <h4>チャンネル</h4>
-            </div>
-            <AddIcon className="sidebarAddIcon" onClick={addChannel} />
-          </div>
+                    <div className="sidebarChannels">
+                        <div className="sidebarChannelsHeader">
+                            <div className="sidebarHeader">
+                                <ExpandMoreIcon aria-hidden="true" />
+                                <h4>チャンネル</h4>
+                            </div>
+                            <button
+                                className="sidebarAddButton"
+                                onClick={handleAddChannel}
+                                aria-label="チャンネルを作成"
+                                type="button"
+                            >
+                                <AddIcon />
+                            </button>
+                        </div>
 
-          <div className="sidebarChannelList">
-            {loading && <p className="sidebarStatus">読み込み中…</p>}
-            {error && <p className="sidebarError">{error}</p>}
-            {!loading && !error && channels.length === 0 && (
-              <p className="sidebarStatus">チャンネルがありません</p>
-            )}
-            {addError && <p className="sidebarError">{addError}</p>}
-            {channels.map((channel) => (
-              <SidebarChannel channel={channel} key={channel.id} />
-            ))}
-          </div>
+                        <ul className="sidebarChannelList">
+                            {loading && (
+                                <li className="sidebarStatus" aria-live="polite">
+                                    読み込み中…
+                                </li>
+                            )}
+                            {error && (
+                                <li className="sidebarError" role="alert">
+                                    {error}
+                                </li>
+                            )}
+                            {!loading && !error && publicChannels.length === 0 && (
+                                <li className="sidebarStatus">チャンネルがありません</li>
+                            )}
+                            {publicChannels.map((channel) => (
+                                <SidebarChannel channel={channel} key={channel.id} />
+                            ))}
+                        </ul>
 
-          <div className="sidebarFooter">
-            <div className="sidebarAccount">
-              <img
-                src={user?.photo ?? undefined}
-                alt={user?.displayName ?? "User avatar"}
-                onClick={() => auth.signOut()}
-              />
-              <div className="accountName">
-                <h4>{user?.displayName}</h4>
-                <span>{user ? `#${user.uid.substring(0, 4)}` : ""}</span>
-              </div>
-            </div>
-            <div className="sidebarVoice">
-              <MicIcon />
-              <HeadphonesIcon />
-              <SettingsIcon />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+                        {/* DM セクション */}
+                        <div className="sidebarChannelsHeader">
+                            <div className="sidebarHeader">
+                                <ExpandMoreIcon aria-hidden="true" />
+                                <h4>ダイレクトメッセージ</h4>
+                            </div>
+                            <button
+                                className="sidebarAddButton"
+                                onClick={() => setDmModalOpen(true)}
+                                aria-label="DM を作成"
+                                type="button"
+                            >
+                                <ChatIcon fontSize="small" />
+                            </button>
+                        </div>
+
+                        <ul className="sidebarChannelList">
+                            {!loading && dmChannels.length === 0 && (
+                                <li className="sidebarStatus">DM はありません</li>
+                            )}
+                            {dmChannels.map((channel) => (
+                                <SidebarChannel channel={channel} key={channel.id} isDM />
+                            ))}
+                        </ul>
+
+                        <div className="sidebarFooter">
+                            <div className="sidebarAccount">
+                                <button
+                                    className="sidebarAvatarButton"
+                                    onClick={() => auth.signOut()}
+                                    aria-label="ログアウト"
+                                    type="button"
+                                >
+                                    <img
+                                        src={user?.photo ?? undefined}
+                                        alt={user?.displayName ?? "ユーザーアバター"}
+                                    />
+                                </button>
+                                <div className="accountName">
+                                    <h4>{user?.displayName}</h4>
+                                    <span>{user ? `#${user.uid.substring(0, 4)}` : ""}</span>
+                                </div>
+                            </div>
+                            <div className="sidebarVoice">
+                                <button
+                                    className="sidebarIconButton"
+                                    onClick={() => dispatch(toggleTheme())}
+                                    aria-label={theme === "dark" ? "ライトモードに切替" : "ダークモードに切替"}
+                                    type="button"
+                                >
+                                    {theme === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+                                </button>
+                                <button className="sidebarIconButton" aria-label="マイク設定" type="button">
+                                    <MicIcon />
+                                </button>
+                                <button className="sidebarIconButton" aria-label="ヘッドフォン設定" type="button">
+                                    <HeadphonesIcon />
+                                </button>
+                                <button
+                                    className="sidebarIconButton"
+                                    aria-label="設定"
+                                    type="button"
+                                    onClick={() => navigate("/settings")}
+                                >
+                                    <SettingsIcon />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+            <CreateDMModal open={dmModalOpen} onClose={() => setDmModalOpen(false)} />
+        </>
+    );
 };
 
 export default Sidebar;

@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import reducer, { setChannelInfo } from "./channelSlice";
 
 describe("channelSlice", () => {

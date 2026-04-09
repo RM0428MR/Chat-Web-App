@@ -14,14 +14,14 @@
 # アプリ本体のディレクトリ
 APP_DIR := chat-app
 
-# パッケージマネージャ（必要なら yarn/pnpm に差し替え可）
-NPM := npm
+# パッケージマネージャ
+PNPM := pnpm
 
 # Firebase CLI: グローバルにあればそれを使い、無ければ npx でフォールバックする
 FIREBASE := $(shell command -v firebase 2>/dev/null || echo "npx --yes firebase-tools")
 
 # 依存インストール完了を示すセンチネルファイル
-# このファイルが package.json / package-lock.json より古いと自動で npm install が走る
+# このファイルが package.json / pnpm-lock.yaml より古いと自動で pnpm install が走る
 NODE_MODULES_STAMP := $(APP_DIR)/node_modules/.install-stamp
 
 # ---- メタ -------------------------------------------------------------------
@@ -46,31 +46,29 @@ help: ## 利用可能なコマンド一覧を表示します
 
 # ---- セットアップ -----------------------------------------------------------
 
-install: ## 依存パッケージをインストールします（npm install）
+install: ## 依存パッケージをインストールします（pnpm install）
 	@echo "==> 依存パッケージをインストールします"
-	cd $(APP_DIR) && $(NPM) install
+	cd $(APP_DIR) && $(PNPM) install
 	@touch $(NODE_MODULES_STAMP)
 
 reinstall: ## node_modules を削除してから再インストールします
 	@echo "==> node_modules を削除して再インストールします"
 	rm -rf $(APP_DIR)/node_modules
-	cd $(APP_DIR) && $(NPM) install
+	cd $(APP_DIR) && $(PNPM) install
 	@touch $(NODE_MODULES_STAMP)
 
 # 依存セットアップの自動化（センチネルファイル）
-# package.json / package-lock.json が更新されると自動で npm install が走る
-$(NODE_MODULES_STAMP): $(APP_DIR)/package.json $(APP_DIR)/package-lock.json
+# package.json / pnpm-lock.yaml が更新されると自動で pnpm install が走る
+$(NODE_MODULES_STAMP): $(APP_DIR)/package.json $(APP_DIR)/pnpm-lock.yaml
 	@echo "==> 依存パッケージが未インストール / 古いため自動で install を実行します"
-	cd $(APP_DIR) && $(NPM) install
+	cd $(APP_DIR) && $(PNPM) install
 	@touch $@
 
-# 内部ヘルパー（保険）: react-scripts バイナリが存在しなければ強制で install を実行する
-# stamp ファイルだけでは検知できない「node_modules ディレクトリは存在するが中身が壊れている」
-# というケースを救うための二段目の安全網。
+# 内部ヘルパー（保険）: vite バイナリが存在しなければ強制で install を実行する
 _ensure-deps:
-	@if [ ! -x "$(APP_DIR)/node_modules/.bin/react-scripts" ]; then \
+	@if [ ! -x "$(APP_DIR)/node_modules/.bin/vite" ]; then \
 		echo "==> node_modules が不完全のため自動で install を実行します"; \
-		cd $(APP_DIR) && $(NPM) install; \
+		cd $(APP_DIR) && $(PNPM) install; \
 		touch $(NODE_MODULES_STAMP); \
 	fi
 
@@ -78,17 +76,17 @@ _ensure-deps:
 
 dev: _ensure-deps $(NODE_MODULES_STAMP) ## 開発サーバーを起動します（http://localhost:3000）
 	@echo "==> 開発サーバーを起動します"
-	cd $(APP_DIR) && $(NPM) run dev
+	cd $(APP_DIR) && $(PNPM) run dev
 
 test: _ensure-deps $(NODE_MODULES_STAMP) ## テストを 1 回だけ実行します（CI モード・watch しない）
 	@echo "==> テストを実行します"
-	cd $(APP_DIR) && CI=true $(NPM) test
+	cd $(APP_DIR) && $(PNPM) run test:run
 
 # ---- ビルド -----------------------------------------------------------------
 
 build: _ensure-deps $(NODE_MODULES_STAMP) ## 本番ビルドを生成します（chat-app/build に出力）
 	@echo "==> 本番ビルドを作成します"
-	cd $(APP_DIR) && $(NPM) run build
+	cd $(APP_DIR) && $(PNPM) run build
 
 preview: build ## ビルド成果物を Firebase Hosting エミュレータで確認します
 	@echo "==> Firebase Hosting エミュレータを起動します"

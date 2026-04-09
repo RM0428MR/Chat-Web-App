@@ -1,0 +1,23 @@
+name: Feature Request
+description: 機能の提案
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 機能の説明
+      placeholder: どんな機能が欲しいか説明してください
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 動機
+      placeholder: なぜこの機能が必要ですか？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 代替案
+      placeholder: 検討した代替案があれば記載してください

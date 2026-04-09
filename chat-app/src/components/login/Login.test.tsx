@@ -1,56 +1,58 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { signInWithPopup } from "firebase/auth";
-import type { ButtonHTMLAttributes, PropsWithChildren } from "react";
+import { signInWithPopup, getRedirectResult } from "firebase/auth";
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import Login from "./Login";
 
-jest.mock("firebase/auth", () => ({
-    signInWithPopup: jest.fn(),
+vi.mock("firebase/auth", () => ({
+    signInWithPopup: vi.fn(),
+    signInWithRedirect: vi.fn(),
+    getRedirectResult: vi.fn(),
 }));
 
-jest.mock("../../firebase", () => ({
+vi.mock("../../firebase", () => ({
     auth: {},
     provider: {},
 }));
 
-jest.mock("@mui/material/Button", () => {
-    const MockButton = ({
+vi.mock("@mui/material", () => ({
+    Button: ({
         children,
         ...props
-    }: PropsWithChildren<ButtonHTMLAttributes<HTMLButtonElement>>) => (
+    }: React.PropsWithChildren<React.ButtonHTMLAttributes<HTMLButtonElement>>) => (
         <button type="button" {...props}>
             {children}
         </button>
-    );
-
-    return MockButton;
-});
+    ),
+}));
 
 describe("Login", () => {
-    const mockedSignInWithPopup = signInWithPopup as jest.MockedFunction<
-        typeof signInWithPopup
-    >;
+    const mockedSignInWithPopup = vi.mocked(signInWithPopup);
+    const mockedGetRedirectResult = vi.mocked(getRedirectResult);
 
     beforeEach(() => {
         mockedSignInWithPopup.mockResolvedValue(undefined as never);
+        mockedGetRedirectResult.mockResolvedValue(null as never);
     });
 
     afterEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
     });
 
     it("renders the login button and logo", () => {
         render(<Login />);
 
         expect(
-            screen.getByRole("button", { name: "ログイン" })
+            screen.getByRole("button", { name: /Google アカウントでログイン/i })
         ).toBeInTheDocument();
-        expect(screen.getByAltText("Chat app logo")).toBeInTheDocument();
+        expect(screen.getByAltText("Chat アプリのロゴ")).toBeInTheDocument();
     });
 
     it("starts sign-in when the button is clicked", async () => {
         render(<Login />);
-        await userEvent.click(screen.getByRole("button", { name: "ログイン" }));
+        await userEvent.click(
+            screen.getByRole("button", { name: /Google アカウントでログイン/i })
+        );
 
         expect(mockedSignInWithPopup).toHaveBeenCalledTimes(1);
     });
