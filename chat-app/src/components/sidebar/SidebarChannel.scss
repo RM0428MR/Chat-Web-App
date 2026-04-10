@@ -1,5 +1,8 @@
 .sidebarChannel {
   margin-top: 2px;
+  display: flex;
+  align-items: center;
+  position: relative;
 
   .sidebarChannelButton {
     display: flex;
@@ -36,5 +39,36 @@
       padding-right: 10px;
       color: var(--color-text-muted);
     }
+  }
+
+  .sidebarChannelSettings {
+    position: absolute;
+    right: var(--space-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    padding: var(--space-1);
+    border-radius: var(--radius-sm);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+
+    &:hover {
+      color: var(--color-text-primary);
+      background-color: var(--color-surface-channel-hover);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      outline: 2px solid var(--color-accent-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &:hover .sidebarChannelSettings {
+    opacity: 1;
   }
 }
