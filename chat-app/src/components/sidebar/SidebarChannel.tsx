@@ -1,8 +1,11 @@
+import { useState } from "react";
+import SettingsIcon from "@mui/icons-material/Settings";
 import "./SidebarChannel.scss";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { setChannelInfo } from "../../features/channelSlice";
 import { ChannelDocument } from "../../Types";
 import { useNavigate } from "react-router-dom";
+import ChannelSettingsModal from "../modal/ChannelSettingsModal";
 
 type Props = {
     channel: ChannelDocument;
@@ -14,6 +17,7 @@ const SidebarChannel = ({ channel, isDM = false }: Props) => {
     const navigate = useNavigate();
     const currentChannelId = useAppSelector((state) => state.channel.channelId);
     const isActive = currentChannelId === channel.id;
+    const [settingsOpen, setSettingsOpen] = useState(false);
 
     const handleClick = () => {
         dispatch(
@@ -38,6 +42,23 @@ const SidebarChannel = ({ channel, isDM = false }: Props) => {
                 </span>
                 {channel.channelName}
             </button>
+            {!isDM && (
+                <button
+                    className="sidebarChannelSettings"
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    aria-label="チャンネル設定"
+                >
+                    <SettingsIcon fontSize="small" />
+                </button>
+            )}
+            {settingsOpen && (
+                <ChannelSettingsModal
+                    open={settingsOpen}
+                    onClose={() => setSettingsOpen(false)}
+                    channel={channel}
+                />
+            )}
         </li>
     );
 };
