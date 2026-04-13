@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import { updateDoc, deleteDoc, doc } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
 import { db } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { addToast } from "../../features/uiSlice";
+import { setChannelInfo } from "../../features/channelSlice";
 import { ChannelDocument } from "../../Types";
 import Modal from "./Modal";
 
@@ -14,6 +16,7 @@ type Props = {
 
 const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
     const dispatch = useAppDispatch();
+    const navigate = useNavigate();
     const user = useAppSelector((state) => state.user.user);
 
     const [channelName, setChannelName] = useState(channel.channelName);
@@ -72,8 +75,10 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
         setError("");
         try {
             await deleteDoc(doc(db, "channels", channel.id));
+            dispatch(setChannelInfo({ channelId: "", channelName: "" }));
             dispatch(addToast({ kind: "success", message: "チャンネルを削除しました" }));
             onClose();
+            navigate("/");
         } catch {
             setError("削除に失敗しました。もう一度お試しください。");
         } finally {
