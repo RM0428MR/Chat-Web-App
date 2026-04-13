@@ -105,49 +105,49 @@ const Sidebar = () => {
                                 <SidebarChannel channel={channel} key={channel.id} isDM />
                             ))}
                         </ul>
+                    </div>
 
-                        <div className="sidebarFooter">
-                            <div className="sidebarAccount">
-                                <button
-                                    className="sidebarAvatarButton"
-                                    onClick={() => auth.signOut()}
-                                    aria-label="ログアウト"
-                                    type="button"
-                                >
-                                    <img
-                                        src={user?.photo ?? undefined}
-                                        alt={user?.displayName ?? "ユーザーアバター"}
-                                    />
-                                </button>
-                                <div className="accountName">
-                                    <h4>{user?.displayName}</h4>
-                                    <span>{user ? `#${user.uid.substring(0, 4)}` : ""}</span>
-                                </div>
+                    <div className="sidebarFooter">
+                        <div className="sidebarAccount">
+                            <button
+                                className="sidebarAvatarButton"
+                                onClick={() => auth.signOut()}
+                                aria-label="ログアウト"
+                                type="button"
+                            >
+                                <img
+                                    src={user?.photo ?? undefined}
+                                    alt={user?.displayName ?? "ユーザーアバター"}
+                                />
+                            </button>
+                            <div className="accountName">
+                                <h4>{user?.displayName}</h4>
+                                <span>{user ? `#${user.uid.substring(0, 4)}` : ""}</span>
                             </div>
-                            <div className="sidebarVoice">
-                                <button
-                                    className="sidebarIconButton"
-                                    onClick={() => dispatch(toggleTheme())}
-                                    aria-label={theme === "dark" ? "ライトモードに切替" : "ダークモードに切替"}
-                                    type="button"
-                                >
-                                    {theme === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
-                                </button>
-                                <button className="sidebarIconButton" aria-label="マイク設定" type="button">
-                                    <MicIcon />
-                                </button>
-                                <button className="sidebarIconButton" aria-label="ヘッドフォン設定" type="button">
-                                    <HeadphonesIcon />
-                                </button>
-                                <button
-                                    className="sidebarIconButton"
-                                    aria-label="設定"
-                                    type="button"
-                                    onClick={() => navigate("/settings")}
-                                >
-                                    <SettingsIcon />
-                                </button>
-                            </div>
+                        </div>
+                        <div className="sidebarVoice">
+                            <button
+                                className="sidebarIconButton"
+                                onClick={() => dispatch(toggleTheme())}
+                                aria-label={theme === "dark" ? "ライトモードに切替" : "ダークモードに切替"}
+                                type="button"
+                            >
+                                {theme === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+                            </button>
+                            <button className="sidebarIconButton" aria-label="マイク設定" type="button">
+                                <MicIcon />
+                            </button>
+                            <button className="sidebarIconButton" aria-label="ヘッドフォン設定" type="button">
+                                <HeadphonesIcon />
+                            </button>
+                            <button
+                                className="sidebarIconButton"
+                                aria-label="設定"
+                                type="button"
+                                onClick={() => navigate("/settings")}
+                            >
+                                <SettingsIcon />
+                            </button>
                         </div>
                     </div>
                 </div>

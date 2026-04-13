@@ -53,6 +53,7 @@
     .sidebarChannels {
       padding: var(--space-3);
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
 
       .sidebarChannelsHeader {
@@ -124,6 +125,7 @@
       justify-content: space-between;
       padding: var(--space-3);
       border-top: 1px solid var(--color-border-default);
+      flex-shrink: 0;
 
       .sidebarAccount {
         display: flex;
