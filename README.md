@@ -60,7 +60,7 @@ graph TD
 ### インストール
 
 ```bash
-git clone https://github.com/AkitoSakurabaCreator/Chat-Web-2.git
+git clone https://github.com/RM0428MR/Chat-Web-2.git
 cd Chat-Web-2
 make install
 ```
