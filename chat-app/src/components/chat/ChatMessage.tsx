@@ -3,6 +3,7 @@ import "./ChatMessage.scss";
 import { Avatar } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DescriptionIcon from "@mui/icons-material/Description";
 import { MessageDocument } from "../../Types";
 import ReactionPicker from "./ReactionPicker";
 import ReactionBar from "./ReactionBar";
@@ -111,7 +112,20 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete }: Props) => {
                         </div>
                     </form>
                 ) : (
-                    <p style={{ whiteSpace: "pre-wrap" }}>{doc.text}</p>
+                    <>
+                        <p style={{ whiteSpace: "pre-wrap" }}>{doc.text}</p>
+                        {doc.textFileUrl && (
+                            <a
+                                href={doc.textFileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="messageTextFileLink"
+                            >
+                                <DescriptionIcon fontSize="small" />
+                                全文を表示
+                            </a>
+                        )}
+                    </>
                 )}
                 <ReactionBar
                     reactions={reactions}

@@ -5,7 +5,8 @@ import ChatMessage from "./ChatMessage";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
-import { db } from "../../firebase";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { db, storage } from "../../firebase";
 import useSubCollection from "../../hooks/useSubCollection";
 import useMessageSearch from "../../hooks/useMessageSearch";
 import useDraft from "../../hooks/useDraft";
@@ -13,6 +14,8 @@ import { addToast } from "../../features/uiSlice";
 
 const SCROLL_THRESHOLD = 100;
 const MAX_RETRIES = 2;
+const TEXT_FILE_THRESHOLD = 2000;
+const PREVIEW_LENGTH = 200;
 
 const Chat = () => {
     const [sendError, setSendError] = useState<string | null>(null);
@@ -55,6 +58,15 @@ const Chat = () => {
         setRetryPayload(null);
     }, [channelId]);
 
+    const uploadTextFile = async (text: string, channelId: string, uid: string): Promise<string> => {
+        const timestamp = Date.now();
+        const filePath = `text-messages/${channelId}/${timestamp}_${uid}.txt`;
+        const fileRef = ref(storage, filePath);
+        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        await uploadBytes(fileRef, blob);
+        return getDownloadURL(fileRef);
+    };
+
     const doSend = async (text: string, retriesLeft = MAX_RETRIES) => {
         if (!channelId || !user) return;
 
@@ -65,15 +77,31 @@ const Chat = () => {
         };
 
         try {
-            await addDoc(collection(db, "channels", channelId, "messages"), {
-                text,
+            const isLongMessage = text.length > TEXT_FILE_THRESHOLD;
+            let textFileUrl: string | undefined;
+            let displayText = text;
+
+            if (isLongMessage) {
+                textFileUrl = await uploadTextFile(text, channelId, user.uid);
+                displayText = text.slice(0, PREVIEW_LENGTH) + "...";
+            }
+
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const messageData: Record<string, any> = {
+                text: displayText,
                 author,
                 mentioned: [],
                 edited: false,
                 deleted: false,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
-            });
+            };
+
+            if (textFileUrl) {
+                messageData.textFileUrl = textFileUrl;
+            }
+
+            await addDoc(collection(db, "channels", channelId, "messages"), messageData);
             setInputText("");
             setSendError(null);
             setRetryPayload(null);
@@ -96,11 +124,6 @@ const Chat = () => {
         const trimmedMessage = inputText.trim();
 
         if (!channelId || !user || !trimmedMessage) return;
-
-        if (trimmedMessage.length > 2000) {
-            setSendError("メッセージは2000文字以内にしてください。");
-            return;
-        }
 
         await doSend(trimmedMessage);
     };
@@ -235,7 +258,6 @@ const Chat = () => {
                         onKeyDown={handleKeyDown}
                         value={inputText}
                         disabled={!channelId}
-                        maxLength={2000}
                         autoComplete="off"
                     />
                     <button
