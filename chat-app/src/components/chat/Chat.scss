@@ -59,7 +59,7 @@
 
   .chatInput {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     padding: var(--space-3);
     background-color: var(--color-surface-input);
     border-radius: var(--radius-md);
@@ -92,9 +92,9 @@
     form {
       flex-grow: 1;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
 
-      input {
+      textarea {
         padding: var(--space-3);
         background: transparent;
         border: none;
@@ -103,6 +103,11 @@
         font-size: var(--font-size-md);
         font-family: var(--font-family-base);
         width: 100%;
+        resize: none;
+        min-height: 2.8em;
+        max-height: 9em;
+        overflow-y: auto;
+        line-height: 1.4;
 
         &::placeholder {
           color: var(--color-text-muted);
@@ -111,6 +116,19 @@
         &:disabled {
           opacity: 0.5;
           cursor: not-allowed;
+        }
+
+        &::-webkit-scrollbar {
+          width: 6px;
+        }
+
+        &::-webkit-scrollbar-thumb {
+          background-color: var(--color-text-muted);
+          border-radius: 3px;
+        }
+
+        &::-webkit-scrollbar-track {
+          background: transparent;
         }
       }
 
