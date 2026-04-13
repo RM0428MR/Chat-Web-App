@@ -19,6 +19,9 @@ dist/
 .firebase/
 firebase-debug.log
 
+# Claude Code
+.claude/worktrees/
+
 # Misc
 .parallel-git/
 .DS_Store
