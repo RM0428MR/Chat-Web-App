@@ -138,8 +138,17 @@ const Chat = () => {
         }
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+    const adjustTextareaHeight = useCallback(() => {
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        textarea.style.height = "auto";
+        textarea.style.height = `${textarea.scrollHeight}px`;
+    }, []);
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             const form = e.currentTarget.form;
             if (form && canSend) {
@@ -147,6 +156,10 @@ const Chat = () => {
             }
         }
     };
+
+    useEffect(() => {
+        adjustTextareaHeight();
+    }, [inputText, adjustTextareaHeight]);
 
     return (
         <main className="chat">
@@ -223,9 +236,9 @@ const Chat = () => {
                     <label htmlFor="message-input" className="srOnly">
                         メッセージを入力
                     </label>
-                    <input
+                    <textarea
                         id="message-input"
-                        type="text"
+                        ref={textareaRef}
                         placeholder={
                             channelId
                                 ? `#${channelName ?? "チャンネル"} にメッセージを送信`
@@ -237,6 +250,7 @@ const Chat = () => {
                         disabled={!channelId}
                         maxLength={2000}
                         autoComplete="off"
+                        rows={2}
                     />
                     <button
                         type="submit"
