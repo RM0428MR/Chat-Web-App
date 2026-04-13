@@ -60,7 +60,8 @@ service cloud.firestore {
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt;
 
-      allow delete: if false;
+      allow delete: if isSignedIn()
+        && resource.data.createdBy == request.auth.uid;
 
       // ---------- messages ----------
       match /messages/{messageId} {
