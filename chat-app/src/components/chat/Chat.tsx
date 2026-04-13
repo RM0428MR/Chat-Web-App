@@ -19,13 +19,22 @@ const Chat = () => {
     const [retryPayload, setRetryPayload] = useState<{ text: string } | null>(null);
     const messageEndRef = useRef<HTMLDivElement>(null);
     const chatMessageRef = useRef<HTMLDivElement>(null);
+    const sentinelRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
+    const prevScrollHeightRef = useRef<number>(0);
     const dispatch = useAppDispatch();
 
     const channelId = useAppSelector((state) => state.channel.channelId);
     const channelName = useAppSelector((state) => state.channel.channelName);
     const user = useAppSelector((state) => state.user.user);
-    const { subDocuments: messages, loading, error } = useSubCollection("channels", "messages");
+    const {
+        subDocuments: messages,
+        loading,
+        error,
+        loadMore,
+        hasMore,
+        loadingMore,
+    } = useSubCollection("channels", "messages");
     const { query: searchQuery, setQuery: setSearchQuery, filteredMessages, isFiltering } = useMessageSearch(messages);
     const [inputText, setInputText] = useDraft(channelId);
 
@@ -39,6 +48,7 @@ const Chat = () => {
             el.scrollHeight - el.scrollTop - el.clientHeight < SCROLL_THRESHOLD;
     }, []);
 
+    // Auto-scroll to bottom for new messages
     useEffect(() => {
         if (isNearBottomRef.current) {
             const prefersReducedMotion = window.matchMedia(
@@ -54,6 +64,57 @@ const Chat = () => {
         setSendError(null);
         setRetryPayload(null);
     }, [channelId]);
+
+    // スクロール位置維持: loadingMore が true になったとき現在の scrollHeight を記録
+    useEffect(() => {
+        if (loadingMore && chatMessageRef.current) {
+            prevScrollHeightRef.current = chatMessageRef.current.scrollHeight;
+        }
+    }, [loadingMore]);
+
+    // 古いメッセージ追加後にスクロール位置を補正
+    const prevMessageCountRef = useRef(0);
+    useEffect(() => {
+        const el = chatMessageRef.current;
+        if (!el) return;
+
+        // 古いメッセージが追加された場合（メッセージ数が増え、かつ前の scrollHeight が記録されている）
+        if (
+            prevScrollHeightRef.current > 0 &&
+            messages.length > prevMessageCountRef.current
+        ) {
+            const diff = el.scrollHeight - prevScrollHeightRef.current;
+            if (diff > 0) {
+                el.scrollTop += diff;
+            }
+            prevScrollHeightRef.current = 0;
+        }
+        prevMessageCountRef.current = messages.length;
+    }, [messages]);
+
+    // IntersectionObserver for infinite scroll
+    useEffect(() => {
+        const sentinel = sentinelRef.current;
+        const container = chatMessageRef.current;
+        if (!sentinel || !container) return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const entry = entries[0];
+                if (entry.isIntersecting && hasMore && !loadingMore && !loading) {
+                    loadMore();
+                }
+            },
+            {
+                root: container,
+                rootMargin: "200px 0px 0px 0px",
+                threshold: 0,
+            }
+        );
+
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, [hasMore, loadingMore, loading, loadMore]);
 
     const doSend = async (text: string, retriesLeft = MAX_RETRIES) => {
         if (!channelId || !user) return;
@@ -183,31 +244,53 @@ const Chat = () => {
                     </div>
                 )}
 
-                {channelId && !loading && !error && displayMessages.length === 0 && (
-                    <div className="chatEmpty">
-                        <p>
-                            {searchQuery.trim()
-                                ? "検索結果が見つかりませんでした"
-                                : "まだメッセージがありません。最初のメッセージを送信しましょう！"}
-                        </p>
-                    </div>
-                )}
+                {channelId && !loading && !error && (
+                    <>
+                        {/* Sentinel element for infinite scroll */}
+                        <div ref={sentinelRef} className="chatScrollSentinel" />
 
-                {isFiltering && (
-                    <div className="chatLoading" aria-live="polite">
-                        <p>検索中…</p>
-                    </div>
-                )}
+                        {/* Loading spinner for older messages */}
+                        {loadingMore && (
+                            <div className="chatLoadingMore" aria-live="polite">
+                                <div className="chatSpinner" />
+                                <p>過去のメッセージを読み込み中…</p>
+                            </div>
+                        )}
 
-                {displayMessages.map((msg) => (
-                    <ChatMessage
-                        key={msg.id}
-                        message={msg}
-                        isOwn={msg.author.uid === user?.uid}
-                        onEdit={handleEditMessage}
-                        onDelete={handleDeleteMessage}
-                    />
-                ))}
+                        {/* No more messages indicator */}
+                        {!hasMore && displayMessages.length > 0 && (
+                            <div className="chatNoMore">
+                                <p>これ以上メッセージはありません</p>
+                            </div>
+                        )}
+
+                        {displayMessages.length === 0 && (
+                            <div className="chatEmpty">
+                                <p>
+                                    {searchQuery.trim()
+                                        ? "検索結果が見つかりませんでした"
+                                        : "まだメッセージがありません。最初のメッセージを送信しましょう！"}
+                                </p>
+                            </div>
+                        )}
+
+                        {isFiltering && (
+                            <div className="chatLoading" aria-live="polite">
+                                <p>検索中…</p>
+                            </div>
+                        )}
+
+                        {displayMessages.map((msg) => (
+                            <ChatMessage
+                                key={msg.id}
+                                message={msg}
+                                isOwn={msg.author.uid === user?.uid}
+                                onEdit={handleEditMessage}
+                                onDelete={handleDeleteMessage}
+                            />
+                        ))}
+                    </>
+                )}
                 <div ref={messageEndRef} />
             </div>
 
