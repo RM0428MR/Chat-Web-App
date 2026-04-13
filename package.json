@@ -6,6 +6,7 @@
     "node": ">=22 <25"
   },
   "devDependencies": {
+    "firebase-tools": "^15.14.0",
     "lefthook": "^2.1.5"
   },
   "scripts": {
