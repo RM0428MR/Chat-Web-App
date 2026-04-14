@@ -1,4 +1,6 @@
 import { memo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import "./ChatMessage.scss";
 import { Avatar } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
@@ -120,7 +122,25 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete }: Props) => {
                     </form>
                 ) : (
                     <>
-                        <p style={{ whiteSpace: "pre-wrap" }}>{doc.text}</p>
+                        <div className="messageMarkdown">
+                            <ReactMarkdown
+                                remarkPlugins={[remarkGfm]}
+                                components={{
+                                    // リンクを新しいタブで開く
+                                    a: ({ children, ...props }) => (
+                                        <a
+                                            {...props}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            {children}
+                                        </a>
+                                    ),
+                                }}
+                            >
+                                {doc.text}
+                            </ReactMarkdown>
+                        </div>
                         {doc.textFileUrl && (
                             <a
                                 href={doc.textFileUrl}
