@@ -43,6 +43,15 @@ export interface ChannelDocument {
     lastMessageAt: Timestamp | null;
 }
 
+// --- Attachment ---
+
+export interface Attachment {
+    name: string;
+    url: string;
+    type: string;      // MIME type
+    size: number;       // bytes
+}
+
 // --- Message ---
 
 export interface MessageDocument {
@@ -53,6 +62,7 @@ export interface MessageDocument {
     mentioned: string[];
     edited: boolean;
     deleted: boolean;
+    attachments?: Attachment[];
     createdAt: Timestamp | null;
     updatedAt: Timestamp | null;
 }

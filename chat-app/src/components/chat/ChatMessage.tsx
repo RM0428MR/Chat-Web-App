@@ -4,7 +4,14 @@ import { Avatar } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DescriptionIcon from "@mui/icons-material/Description";
+import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { MessageDocument } from "../../Types";
+
+const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 import ReactionPicker from "./ReactionPicker";
 import ReactionBar from "./ReactionBar";
 import useReactions from "../../hooks/useReactions";
@@ -126,6 +133,39 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete }: Props) => {
                             </a>
                         )}
                     </>
+                )}
+                {doc.attachments && doc.attachments.length > 0 && (
+                    <div className="messageAttachments">
+                        {doc.attachments.map((att, i) =>
+                            att.type.startsWith("image/") ? (
+                                <a
+                                    key={i}
+                                    href={att.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="messageAttachmentImage"
+                                >
+                                    <img src={att.url} alt={att.name} />
+                                </a>
+                            ) : (
+                                <a
+                                    key={i}
+                                    href={att.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="messageAttachmentFile"
+                                >
+                                    <InsertDriveFileIcon fontSize="small" />
+                                    <span className="messageAttachmentFileName">
+                                        {att.name}
+                                    </span>
+                                    <span className="messageAttachmentFileSize">
+                                        {formatFileSize(att.size)}
+                                    </span>
+                                </a>
+                            )
+                        )}
+                    </div>
                 )}
                 <ReactionBar
                     reactions={reactions}
