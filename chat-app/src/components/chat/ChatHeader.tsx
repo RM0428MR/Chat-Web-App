@@ -17,6 +17,7 @@ type Props = {
     showPinnedMessages: boolean;
     onTogglePinnedMessages: () => void;
     onUnpinMessage: (messageId: string) => void;
+    onNavigateToMessage: (messageId: string) => void;
 };
 
 const ChatHeader = ({
@@ -26,6 +27,7 @@ const ChatHeader = ({
     showPinnedMessages,
     onTogglePinnedMessages,
     onUnpinMessage,
+    onNavigateToMessage,
 }: Props) => {
     const dispatch = useAppDispatch();
     const { pinnedMessages } = usePinnedMessages();
@@ -71,6 +73,7 @@ const ChatHeader = ({
                         <PinnedMessages
                             onUnpin={onUnpinMessage}
                             onClose={onTogglePinnedMessages}
+                            onNavigate={onNavigateToMessage}
                         />
                     )}
                 </div>

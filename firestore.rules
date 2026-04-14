@@ -24,12 +24,14 @@ service cloud.firestore {
     function hasOnlyUpdatableMessageKeys(data) {
       return data.keys().hasOnly([
         "text",
+        "textFileUrl",
         "author",
         "mentioned",
         "edited",
         "deleted",
         "pinned",
         "pinnedAt",
+        "attachments",
         "createdAt",
         "updatedAt"
       ]);
@@ -92,10 +94,11 @@ service cloud.firestore {
 
         allow create: if isSignedIn()
           && (isChannelMember(channelId) || isPublicChannel(channelId))
-          && request.resource.data.keys().hasOnly(["text", "author", "mentioned", "edited", "deleted", "createdAt", "updatedAt"])
+          && request.resource.data.keys().hasOnly(["text", "textFileUrl", "author", "mentioned", "edited", "deleted", "attachments", "createdAt", "updatedAt"])
           && request.resource.data.text is string
-          && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 2000
+          && (request.resource.data.text.size() >= 1
+              || request.resource.data.keys().hasAny(['attachments']))
           && request.resource.data.author.uid == request.auth.uid
           && request.resource.data.author.keys().hasOnly(["uid", "displayName", "photoUrl"])
           && request.resource.data.edited == false

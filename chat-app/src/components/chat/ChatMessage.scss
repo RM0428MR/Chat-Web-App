@@ -33,30 +33,120 @@
       word-break: break-word;
     }
 
-    .messageTextFileLink {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
+    .messageTextFile {
       margin-top: var(--space-2);
-      padding: var(--space-1) var(--space-3);
-      font-size: var(--font-size-sm);
-      color: var(--color-accent-primary);
       background-color: var(--color-surface-elevated);
       border: 1px solid var(--color-border-default);
-      border-radius: var(--radius-sm);
-      text-decoration: none;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .messageTextFilePreview {
+      position: relative;
+      padding: var(--space-4);
+      background-color: var(--color-surface-search);
+      max-height: 120px;
+      overflow: hidden;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 32px;
+        background: linear-gradient(
+          180deg,
+          rgba(0, 0, 0, 0) 0%,
+          var(--color-surface-search) 100%
+        );
+        pointer-events: none;
+      }
+
+      &--expanded {
+        max-height: 400px;
+        overflow-y: auto;
+
+        &::after {
+          display: none;
+        }
+      }
+    }
+
+    .messageTextFileToolbar {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      border-top: 1px solid var(--color-border-default);
+    }
+
+    .messageTextFileToggle,
+    .messageTextFileIconButton {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: none;
+      color: var(--color-text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
-      transition: background-color var(--duration-fast) var(--easing-standard);
+      transition:
+        background-color var(--duration-fast) var(--easing-standard),
+        color var(--duration-fast) var(--easing-standard);
 
       &:hover {
         background-color: var(--color-surface-channel-hover);
-        text-decoration: underline;
+        color: var(--color-text-primary);
       }
 
       &:focus-visible {
         outline: 2px solid var(--color-accent-primary);
         outline-offset: 2px;
       }
+    }
+
+    .messageTextFileMeta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      color: var(--color-text-secondary);
+    }
+
+    .messageTextFileMetaText {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .messageTextFileName {
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-medium);
+      color: var(--color-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .messageTextFileCaption {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-muted);
+    }
+
+    .messageTextFileActions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .messageTextFileLoading {
+      margin-top: var(--space-2);
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
     }
   }
 
@@ -126,7 +216,7 @@
   .messageEditForm {
     margin-top: var(--space-1);
 
-    input {
+    textarea {
       width: 100%;
       padding: var(--space-2) var(--space-3);
       background-color: var(--color-surface-input);
@@ -135,6 +225,8 @@
       color: var(--color-text-primary);
       font-size: var(--font-size-md);
       font-family: var(--font-family-base);
+      resize: vertical;
+      min-height: 60px;
 
       &:focus {
         outline: none;
@@ -180,6 +272,10 @@
     margin-top: var(--space-1);
     word-break: break-word;
     line-height: 1.5;
+
+    &--compact {
+      margin-top: 0;
+    }
 
     // 段落
     p {
@@ -325,12 +421,20 @@
     gap: var(--space-2);
     margin-top: var(--space-2);
 
+    .messageAttachmentWrapper {
+      position: relative;
+      display: inline-block;
+    }
+
     .messageAttachmentImage {
       display: block;
       max-width: 320px;
       border-radius: var(--radius-sm);
       overflow: hidden;
       border: 1px solid var(--color-border-default);
+      background: none;
+      padding: 0;
+      cursor: pointer;
 
       img {
         display: block;
@@ -344,6 +448,22 @@
       }
     }
 
+    .messageAttachmentDownload {
+      background: none;
+      border: none;
+      color: var(--color-accent-primary);
+      cursor: pointer;
+      padding: var(--space-1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
+
+      &:hover {
+        background-color: var(--color-surface-channel-hover);
+      }
+    }
+
     .messageAttachmentFile {
       display: inline-flex;
       align-items: center;
@@ -353,12 +473,7 @@
       border: 1px solid var(--color-border-default);
       border-radius: var(--radius-sm);
       color: var(--color-accent-primary);
-      text-decoration: none;
       font-size: var(--font-size-sm);
-
-      &:hover {
-        background-color: var(--color-surface-channel-hover);
-      }
 
       .messageAttachmentFileName {
         max-width: 200px;
@@ -374,11 +489,101 @@
     }
   }
 
+  &--highlight {
+    animation: messageHighlight 2s ease-out;
+  }
+
   &--deleted {
     .messageDeleted {
       color: var(--color-text-muted);
       font-style: italic;
       font-size: var(--font-size-sm);
     }
+  }
+}
+
+.messageLightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  img {
+    max-width: 90vw;
+    max-height: 90vh;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+    cursor: default;
+  }
+}
+
+.messageTextFileModal {
+  width: 80vw;
+  max-width: 800px;
+  max-height: 80vh;
+  background-color: var(--color-surface-elevated, #1e1e1e);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  cursor: default;
+
+  .messageTextFileModalHeader {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border-default, #333);
+    color: var(--color-text-primary, #fff);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+
+    span {
+      flex: 1;
+    }
+
+    button {
+      background: none;
+      border: none;
+      color: var(--color-text-muted, #999);
+      font-size: 1.4rem;
+      cursor: pointer;
+      padding: var(--space-1);
+      line-height: 1;
+
+      &:hover {
+        color: var(--color-text-primary, #fff);
+      }
+    }
+  }
+
+  .messageTextFileModalBody {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-4);
+
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+      color: var(--color-text-primary, #fff);
+      font-size: var(--font-size-sm);
+      font-family: "Consolas", "Monaco", "Courier New", monospace;
+      line-height: 1.6;
+    }
+  }
+}
+
+@keyframes messageHighlight {
+  0% {
+    background-color: var(--color-accent-primary);
+    opacity: 0.3;
+  }
+  100% {
+    background-color: transparent;
+    opacity: 1;
   }
 }

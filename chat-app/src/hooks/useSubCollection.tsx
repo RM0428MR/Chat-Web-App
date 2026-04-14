@@ -51,6 +51,7 @@ function toMessageDocument(
     return {
         id: docId,
         text: data.text ?? data.message ?? "",
+        textFileUrl: data.textFileUrl,
         author,
         mentioned: data.mentioned ?? [],
         edited: data.edited ?? false,

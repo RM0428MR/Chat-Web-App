@@ -30,8 +30,8 @@ NODE_MODULES_STAMP := $(APP_DIR)/node_modules/.install-stamp
 .DEFAULT_GOAL := help
 
 # ファイルに対応しないターゲット一覧（make の挙動を安定させるため必須）
-.PHONY: help install reinstall dev test build preview deploy deploy-hosting \
-        deploy-rules firebase-login firebase-logout clean ci _ensure-deps
+.PHONY: help install reinstall dev dev-emulator emulator test build preview deploy deploy-hosting \
+        deploy-rules deploy-storage firebase-login firebase-logout clean ci _ensure-deps
 
 # ---- ヘルプ -----------------------------------------------------------------
 
@@ -78,6 +78,19 @@ dev: _ensure-deps $(NODE_MODULES_STAMP) ## 開発サーバーを起動します�
 	@echo "==> 開発サーバーを起動します"
 	cd $(APP_DIR) && $(PNPM) run dev
 
+emulator: ## Firebase Emulators を起動します（Auth/Firestore/Storage）
+	@echo "==> Firebase Emulators を起動します"
+	$(FIREBASE) emulators:start --only auth,firestore,storage
+
+dev-emulator: _ensure-deps $(NODE_MODULES_STAMP) ## Emulator + 開発サーバーを同時起動します
+	@echo "==> Firebase Emulators + 開発サーバーを起動します"
+	@echo "    Emulators UI: http://localhost:4000"
+	@echo "    アプリ:       http://localhost:3000"
+	@echo ""
+	@echo "    ※ ターミナルを2つ使ってください:"
+	@echo "    1) make emulator"
+	@echo "    2) VITE_USE_EMULATORS=true make dev"
+
 test: _ensure-deps $(NODE_MODULES_STAMP) ## テストを 1 回だけ実行します（CI モード・watch しない）
 	@echo "==> テストを実行します"
 	cd $(APP_DIR) && $(PNPM) run test:run
@@ -102,9 +115,9 @@ deploy-hosting: build ## ビルドしてから Hosting のみデプロイしま�
 	@echo "==> Firebase Hosting のみデプロイします"
 	$(FIREBASE) deploy --only hosting
 
-deploy-rules: ## Firestore のルールとインデックスのみをデプロイします
-	@echo "==> Firestore のルール / インデックスをデプロイします"
-	$(FIREBASE) deploy --only firestore
+deploy-rules: ## Firestore / Storage のルールをデプロイします
+	@echo "==> Firestore / Storage のルールをデプロイします"
+	$(FIREBASE) deploy --only firestore,storage
 
 # ---- Firebase 認証 ----------------------------------------------------------
 

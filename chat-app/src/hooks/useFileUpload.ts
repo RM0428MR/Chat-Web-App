@@ -90,7 +90,7 @@ const useFileUpload = (): UseFileUploadReturn => {
             try {
                 for (const { file } of files) {
                     const timestamp = Date.now();
-                    const storagePath = `attachments/${channelId}/${timestamp}_${file.name}`;
+                    const storagePath = `channels/${channelId}/attachments/${timestamp}_${file.name}`;
                     const storageRef = ref(storage, storagePath);
 
                     const uploadedAttachment = await new Promise<Attachment>(

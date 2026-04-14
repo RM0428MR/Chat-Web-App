@@ -1,7 +1,7 @@
 import { initializeApp, FirebaseApp } from "firebase/app";
-import { Auth, getAuth, GoogleAuthProvider } from "firebase/auth";
-import { Firestore, getFirestore } from "firebase/firestore";
-import { FirebaseStorage, getStorage } from "firebase/storage";
+import { Auth, getAuth, GoogleAuthProvider, connectAuthEmulator } from "firebase/auth";
+import { Firestore, getFirestore, connectFirestoreEmulator } from "firebase/firestore";
+import { FirebaseStorage, getStorage, connectStorageEmulator } from "firebase/storage";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, AppCheck } from "firebase/app-check";
 
 const ENV_KEYS = [
@@ -37,6 +37,14 @@ if (missingKeys.length === 0) {
     _auth = getAuth(app);
     _db = getFirestore(app);
     _storage = getStorage(app);
+
+    // Emulator 接続（VITE_USE_EMULATORS=true の場合のみ）
+    if (import.meta.env.VITE_USE_EMULATORS === "true") {
+        connectAuthEmulator(_auth, "http://localhost:9099", { disableWarnings: true });
+        connectFirestoreEmulator(_db, "localhost", 8088);
+        connectStorageEmulator(_storage, "localhost", 9199);
+        console.info("🔧 Firebase Emulators に接続しました");
+    }
 
     // App Check — reCAPTCHA Enterprise
     const recaptchaKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_KEY;
