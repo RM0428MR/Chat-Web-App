@@ -250,7 +250,7 @@ const Chat = () => {
                         disabled={!channelId}
                         maxLength={2000}
                         autoComplete="off"
-                        rows={2}
+                        rows={1}
                     />
                     <button
                         type="submit"
