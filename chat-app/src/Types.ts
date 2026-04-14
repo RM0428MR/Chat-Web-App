@@ -57,6 +57,7 @@ export interface Attachment {
 export interface MessageDocument {
     id: string;
     text: string;
+    textFileUrl?: string;
     author: Author;
     mentioned: string[];
     edited: boolean;
