@@ -29,6 +29,7 @@ const formatFileSize = (bytes: number): string => {
 const Chat = () => {
     const [sendError, setSendError] = useState<string | null>(null);
     const [retryPayload, setRetryPayload] = useState<{ text: string } | null>(null);
+    const [showPinnedMessages, setShowPinnedMessages] = useState(false);
     const [pendingFiles, setPendingFiles] = useState<FileWithPreview[]>([]);
     const [dragOver, setDragOver] = useState(false);
     const messageEndRef = useRef<HTMLDivElement>(null);
@@ -320,6 +321,20 @@ const Chat = () => {
         }
     };
 
+    const handlePinMessage = async (messageId: string, pinned: boolean) => {
+        if (!channelId) return;
+        try {
+            const msgRef = doc(db, "channels", channelId, "messages", messageId);
+            await updateDoc(msgRef, {
+                pinned,
+                pinnedAt: pinned ? serverTimestamp() : null,
+                updatedAt: serverTimestamp(),
+            });
+        } catch {
+            dispatch(addToast({ kind: "error", message: "ピン留めの更新に失敗しました" }));
+        }
+    };
+
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     const adjustTextareaHeight = useCallback(() => {
@@ -354,6 +369,9 @@ const Chat = () => {
                 channelName={channelName}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                showPinnedMessages={showPinnedMessages}
+                onTogglePinnedMessages={() => setShowPinnedMessages((prev) => !prev)}
+                onUnpinMessage={(messageId) => handlePinMessage(messageId, false)}
             />
 
             <div
@@ -426,6 +444,7 @@ const Chat = () => {
                                 isOwn={msg.author.uid === user?.uid}
                                 onEdit={handleEditMessage}
                                 onDelete={handleDeleteMessage}
+                                onPin={handlePinMessage}
                             />
                         ))}
                     </>
