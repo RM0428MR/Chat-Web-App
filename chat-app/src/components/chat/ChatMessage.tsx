@@ -5,6 +5,7 @@ import "./ChatMessage.scss";
 import { Avatar } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DescriptionIcon from "@mui/icons-material/Description";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { MessageDocument } from "../../Types";
 
@@ -120,25 +121,38 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete }: Props) => {
                         </div>
                     </form>
                 ) : (
-                    <div className="messageMarkdown">
-                        <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            components={{
-                                // リンクを新しいタブで開く
-                                a: ({ children, ...props }) => (
-                                    <a
-                                        {...props}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                    >
-                                        {children}
-                                    </a>
-                                ),
-                            }}
-                        >
-                            {doc.text}
-                        </ReactMarkdown>
-                    </div>
+                    <>
+                        <div className="messageMarkdown">
+                            <ReactMarkdown
+                                remarkPlugins={[remarkGfm]}
+                                components={{
+                                    // リンクを新しいタブで開く
+                                    a: ({ children, ...props }) => (
+                                        <a
+                                            {...props}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            {children}
+                                        </a>
+                                    ),
+                                }}
+                            >
+                                {doc.text}
+                            </ReactMarkdown>
+                        </div>
+                        {doc.textFileUrl && (
+                            <a
+                                href={doc.textFileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="messageTextFileLink"
+                            >
+                                <DescriptionIcon fontSize="small" />
+                                全文を表示
+                            </a>
+                        )}
+                    </>
                 )}
                 {doc.attachments && doc.attachments.length > 0 && (
                     <div className="messageAttachments">
