@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, Timestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
-import { Author, MessageDocument } from "../Types";
+import { Attachment, Author, MessageDocument } from "../Types";
 
 const MESSAGE_LIMIT = 50;
 
@@ -51,6 +51,7 @@ const useSubCollection = (
                         mentioned?: string[];
                         edited?: boolean;
                         deleted?: boolean;
+                        attachments?: Attachment[];
                     };
 
                     // 旧フォーマット(user)から新フォーマット(author)への互換変換
@@ -74,6 +75,7 @@ const useSubCollection = (
                         mentioned: data.mentioned ?? [],
                         edited: data.edited ?? false,
                         deleted: data.deleted ?? false,
+                        attachments: data.attachments,
                         createdAt: data.createdAt ?? data.timestamp ?? null,
                         updatedAt: data.updatedAt ?? null,
                     };
