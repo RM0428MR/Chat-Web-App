@@ -20,6 +20,13 @@ PNPM := pnpm
 # Firebase CLI: グローバルにあればそれを使い、無ければ npx でフォールバックする
 FIREBASE := $(shell command -v firebase 2>/dev/null || echo "npx --yes firebase-tools")
 
+# Google Cloud CLI / gsutil（Storage CORS 設定用）
+GCLOUD := $(shell command -v gcloud 2>/dev/null)
+GSUTIL := $(shell command -v gsutil 2>/dev/null)
+
+# chat-app/.env から Storage バケット名を読み取る（未設定時は空）
+STORAGE_BUCKET := $(shell sed -n 's/^VITE_FIREBASE_STORAGE_BUCKET=//p' $(APP_DIR)/.env 2>/dev/null | head -n 1)
+
 # 依存インストール完了を示すセンチネルファイル
 # このファイルが package.json / pnpm-lock.yaml より古いと自動で pnpm install が走る
 NODE_MODULES_STAMP := $(APP_DIR)/node_modules/.install-stamp
@@ -31,7 +38,7 @@ NODE_MODULES_STAMP := $(APP_DIR)/node_modules/.install-stamp
 
 # ファイルに対応しないターゲット一覧（make の挙動を安定させるため必須）
 .PHONY: help install reinstall dev dev-emulator emulator test build preview deploy deploy-hosting \
-        deploy-rules deploy-storage firebase-login firebase-logout clean ci _ensure-deps
+        deploy-rules deploy-storage-cors show-storage-cors firebase-login firebase-logout clean ci _ensure-deps
 
 # ---- ヘルプ -----------------------------------------------------------------
 
@@ -118,6 +125,36 @@ deploy-hosting: build ## ビルドしてから Hosting のみデプロイしま�
 deploy-rules: ## Firestore / Storage のルールをデプロイします
 	@echo "==> Firestore / Storage のルールをデプロイします"
 	$(FIREBASE) deploy --only firestore,storage
+
+deploy-storage-cors: ## Storage バケットに CORS 設定を適用します（gcloud または gsutil が必要）
+	@if [ -z "$(STORAGE_BUCKET)" ]; then \
+		echo "VITE_FIREBASE_STORAGE_BUCKET が chat-app/.env に見つかりません"; \
+		exit 1; \
+	fi
+	@if [ -n "$(GCLOUD)" ]; then \
+		echo "==> Storage CORS を gcloud で適用します: $(STORAGE_BUCKET)"; \
+		$(GCLOUD) storage buckets update gs://$(STORAGE_BUCKET) --cors-file=storage.cors.json; \
+	elif [ -n "$(GSUTIL)" ]; then \
+		echo "==> Storage CORS を gsutil で適用します: $(STORAGE_BUCKET)"; \
+		$(GSUTIL) cors set storage.cors.json gs://$(STORAGE_BUCKET); \
+	else \
+		echo "gcloud または gsutil が必要です"; \
+		exit 1; \
+	fi
+
+show-storage-cors: ## Storage バケットの CORS 設定を表示します（gcloud または gsutil が必要）
+	@if [ -z "$(STORAGE_BUCKET)" ]; then \
+		echo "VITE_FIREBASE_STORAGE_BUCKET が chat-app/.env に見つかりません"; \
+		exit 1; \
+	fi
+	@if [ -n "$(GCLOUD)" ]; then \
+		$(GCLOUD) storage buckets describe gs://$(STORAGE_BUCKET) --format="default(cors_config)"; \
+	elif [ -n "$(GSUTIL)" ]; then \
+		$(GSUTIL) cors get gs://$(STORAGE_BUCKET); \
+	else \
+		echo "gcloud または gsutil が必要です"; \
+		exit 1; \
+	fi
 
 # ---- Firebase 認証 ----------------------------------------------------------
 
