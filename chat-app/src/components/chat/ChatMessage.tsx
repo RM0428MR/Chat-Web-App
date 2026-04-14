@@ -13,7 +13,9 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import DownloadIcon from "@mui/icons-material/Download";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import { ref as storageRef, getBlob } from "firebase/storage";
 import { MessageDocument } from "../../Types";
+import { storage } from "../../firebase";
 
 const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
@@ -54,10 +56,22 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
         ? doc.createdAt.toDate().toISOString()
         : undefined;
 
-    const fetchTextContent = useCallback(async (url: string) => {
-        const res = await fetch(url);
-        return res.text();
+    const getFileBlob = useCallback(async (url: string) => {
+        try {
+            return await getBlob(storageRef(storage, url));
+        } catch {
+            const res = await fetch(url);
+            if (!res.ok) {
+                throw new Error(`failed to fetch file: ${res.status}`);
+            }
+            return res.blob();
+        }
     }, []);
+
+    const fetchTextContent = useCallback(async (url: string) => {
+        const blob = await getFileBlob(url);
+        return blob.text();
+    }, [getFileBlob]);
 
     const fetchFullText = useCallback(async () => {
         if (!doc.textFileUrl || fullText !== null) return;
@@ -96,8 +110,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
 
     const handleDownload = useCallback(async (url: string, filename: string) => {
         try {
-            const res = await fetch(url);
-            const blob = await res.blob();
+            const blob = await getFileBlob(url);
             const blobUrl = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = blobUrl;
@@ -107,9 +120,16 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
             document.body.removeChild(a);
             URL.revokeObjectURL(blobUrl);
         } catch {
-            console.error("ダウンロードに失敗しました");
+            const a = document.createElement("a");
+            a.href = url;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
         }
-    }, []);
+    }, [getFileBlob]);
 
     const handleEditSubmit = (e: React.FormEvent) => {
         e.preventDefault();
