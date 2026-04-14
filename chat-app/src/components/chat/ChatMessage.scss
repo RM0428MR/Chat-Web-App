@@ -32,6 +32,32 @@
       margin-top: var(--space-1);
       word-break: break-word;
     }
+
+    .messageTextFileLink {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      margin-top: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      font-size: var(--font-size-sm);
+      color: var(--color-accent-primary);
+      background-color: var(--color-surface-elevated);
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--easing-standard);
+
+      &:hover {
+        background-color: var(--color-surface-channel-hover);
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--color-accent-primary);
+        outline-offset: 2px;
+      }
+    }
   }
 
   .messageTimestamp {
@@ -145,6 +171,205 @@
         &:hover {
           color: var(--color-text-primary);
         }
+      }
+    }
+  }
+
+  // マークダウンレンダリング用スタイル
+  .messageMarkdown {
+    margin-top: var(--space-1);
+    word-break: break-word;
+    line-height: 1.5;
+
+    // 段落
+    p {
+      margin: var(--space-1) 0;
+    }
+
+    // 最初と最後の要素のマージンを調整
+    > *:first-child {
+      margin-top: 0;
+    }
+
+    > *:last-child {
+      margin-bottom: 0;
+    }
+
+    // コードブロック
+    pre {
+      background-color: var(--color-surface-elevated);
+      border-radius: var(--radius-sm);
+      padding: var(--space-3);
+      overflow-x: auto;
+      margin: var(--space-2) 0;
+
+      code {
+        background: none;
+        padding: 0;
+        font-size: var(--font-size-sm);
+        font-family: "Consolas", "Monaco", "Courier New", monospace;
+        color: var(--color-text-primary);
+      }
+    }
+
+    // インラインコード
+    code {
+      background-color: var(--color-surface-elevated);
+      border-radius: var(--radius-sm);
+      padding: 0.15em 0.4em;
+      font-size: 0.9em;
+      font-family: "Consolas", "Monaco", "Courier New", monospace;
+    }
+
+    // リンク
+    a {
+      color: var(--color-accent-primary);
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    // 太字・斜体
+    strong {
+      font-weight: var(--font-weight-bold, 700);
+    }
+
+    em {
+      font-style: italic;
+    }
+
+    // 取り消し線
+    del {
+      text-decoration: line-through;
+      color: var(--color-text-muted);
+    }
+
+    // 引用
+    blockquote {
+      border-left: 3px solid var(--color-accent-primary);
+      margin: var(--space-2) 0;
+      padding: var(--space-1) var(--space-3);
+      color: var(--color-text-muted);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    // リスト
+    ul,
+    ol {
+      margin: var(--space-2) 0;
+      padding-left: var(--space-5, 1.5rem);
+    }
+
+    li {
+      margin: var(--space-1) 0;
+
+      // タスクリスト
+      input[type="checkbox"] {
+        margin-right: var(--space-2);
+      }
+    }
+
+    // テーブル
+    table {
+      border-collapse: collapse;
+      margin: var(--space-2) 0;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--color-border-default);
+      padding: var(--space-2) var(--space-3);
+      text-align: left;
+    }
+
+    th {
+      background-color: var(--color-surface-elevated);
+      font-weight: var(--font-weight-medium);
+    }
+
+    // 水平線
+    hr {
+      border: none;
+      border-top: 1px solid var(--color-border-default);
+      margin: var(--space-3) 0;
+    }
+
+    // 見出し
+    h1, h2, h3, h4, h5, h6 {
+      margin: var(--space-3) 0 var(--space-1);
+      font-weight: var(--font-weight-bold, 700);
+    }
+
+    h1 { font-size: 1.4em; }
+    h2 { font-size: 1.25em; }
+    h3 { font-size: 1.1em; }
+
+    // 画像
+    img {
+      max-width: 100%;
+      border-radius: var(--radius-sm);
+    }
+  }
+
+  .messageAttachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+
+    .messageAttachmentImage {
+      display: block;
+      max-width: 320px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--color-border-default);
+
+      img {
+        display: block;
+        max-width: 100%;
+        max-height: 300px;
+        object-fit: contain;
+      }
+
+      &:hover {
+        opacity: 0.9;
+      }
+    }
+
+    .messageAttachmentFile {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: var(--space-2) var(--space-3);
+      background-color: var(--color-surface-elevated);
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-sm);
+      color: var(--color-accent-primary);
+      text-decoration: none;
+      font-size: var(--font-size-sm);
+
+      &:hover {
+        background-color: var(--color-surface-channel-hover);
+      }
+
+      .messageAttachmentFileName {
+        max-width: 200px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .messageAttachmentFileSize {
+        color: var(--color-text-muted);
+        font-size: var(--font-size-xs);
       }
     }
   }

@@ -30,6 +30,53 @@
     color: var(--color-accent-error);
   }
 
+  .chatScrollSentinel {
+    height: 1px;
+    width: 100%;
+  }
+
+  .chatLoadingMore {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    color: var(--color-text-muted);
+
+    p {
+      font-size: var(--font-size-sm);
+      margin: 0;
+    }
+  }
+
+  .chatSpinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--color-text-muted);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .chatNoMore {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-3) 0;
+    color: var(--color-text-muted);
+
+    p {
+      font-size: var(--font-size-sm);
+      margin: 0;
+    }
+  }
+
   .chatSendError {
     padding: var(--space-2) var(--space-5);
     display: flex;
@@ -59,7 +106,7 @@
 
   .chatInput {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     padding: var(--space-3);
     background-color: var(--color-surface-input);
     border-radius: var(--radius-md);
@@ -92,9 +139,9 @@
     form {
       flex-grow: 1;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
 
-      input {
+      textarea {
         padding: var(--space-3);
         background: transparent;
         border: none;
@@ -103,6 +150,11 @@
         font-size: var(--font-size-md);
         font-family: var(--font-family-base);
         width: 100%;
+        resize: none;
+        min-height: 1.4em;
+        max-height: 9em;
+        overflow-y: auto;
+        line-height: 1.4;
 
         &::placeholder {
           color: var(--color-text-muted);
@@ -112,11 +164,137 @@
           opacity: 0.5;
           cursor: not-allowed;
         }
+
+        &::-webkit-scrollbar {
+          width: 6px;
+        }
+
+        &::-webkit-scrollbar-thumb {
+          background-color: var(--color-text-muted);
+          border-radius: 3px;
+        }
+
+        &::-webkit-scrollbar-track {
+          background: transparent;
+        }
       }
 
       .chatInputButton {
         display: none;
       }
+    }
+  }
+  &--dragover {
+    position: relative;
+  }
+
+  .chatDropOverlay {
+    position: absolute;
+    inset: 0;
+    background-color: rgba(var(--color-accent-primary-rgb, 88, 101, 242), 0.1);
+    border: 2px dashed var(--color-accent-primary);
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    pointer-events: none;
+
+    p {
+      font-size: 1.2rem;
+      color: var(--color-accent-primary);
+      font-weight: var(--font-weight-medium);
+    }
+  }
+
+  .chatFilePreview {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-5);
+    overflow-x: auto;
+    flex-wrap: wrap;
+
+    .chatFilePreviewItem {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      background-color: var(--color-surface-elevated);
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-sm);
+      max-width: 220px;
+
+      .chatFilePreviewThumb {
+        width: 40px;
+        height: 40px;
+        object-fit: cover;
+        border-radius: var(--radius-sm);
+      }
+
+      .chatFilePreviewIcon {
+        color: var(--color-text-muted);
+        font-size: 28px;
+      }
+
+      .chatFilePreviewInfo {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+
+        .chatFilePreviewName {
+          font-size: var(--font-size-xs);
+          color: var(--color-text-primary);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .chatFilePreviewSize {
+          font-size: 10px;
+          color: var(--color-text-muted);
+        }
+      }
+
+      .chatFilePreviewRemove {
+        background: none;
+        border: none;
+        color: var(--color-text-muted);
+        cursor: pointer;
+        padding: 2px;
+        display: flex;
+        align-items: center;
+        border-radius: var(--radius-sm);
+
+        &:hover {
+          color: var(--color-accent-error);
+        }
+      }
+    }
+  }
+
+  .chatUploadProgress {
+    position: relative;
+    height: 24px;
+    margin: 0 var(--space-5);
+    background-color: var(--color-surface-elevated);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+
+    .chatUploadProgressBar {
+      height: 100%;
+      background-color: var(--color-accent-primary);
+      transition: width 0.2s ease;
+    }
+
+    .chatUploadProgressText {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--font-size-xs);
+      color: var(--color-text-primary);
     }
   }
 }
