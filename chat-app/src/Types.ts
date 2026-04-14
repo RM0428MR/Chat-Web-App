@@ -52,6 +52,8 @@ export interface MessageDocument {
     mentioned: string[];
     edited: boolean;
     deleted: boolean;
+    pinned: boolean;
+    pinnedAt: Timestamp | null;
     createdAt: Timestamp | null;
     updatedAt: Timestamp | null;
 }
