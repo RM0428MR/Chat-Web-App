@@ -3,22 +3,34 @@ import "./Chat.scss";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+import CloseIcon from "@mui/icons-material/Close";
+import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
 import { db } from "../../firebase";
 import useSubCollection from "../../hooks/useSubCollection";
 import useMessageSearch from "../../hooks/useMessageSearch";
 import useDraft from "../../hooks/useDraft";
+import useFileUpload, { FileWithPreview } from "../../hooks/useFileUpload";
 import { addToast } from "../../features/uiSlice";
 
 const SCROLL_THRESHOLD = 100;
 const MAX_RETRIES = 2;
 
+const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
 const Chat = () => {
     const [sendError, setSendError] = useState<string | null>(null);
     const [retryPayload, setRetryPayload] = useState<{ text: string } | null>(null);
+    const [pendingFiles, setPendingFiles] = useState<FileWithPreview[]>([]);
+    const [dragOver, setDragOver] = useState(false);
     const messageEndRef = useRef<HTMLDivElement>(null);
     const chatMessageRef = useRef<HTMLDivElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const isNearBottomRef = useRef(true);
     const dispatch = useAppDispatch();
 
@@ -28,9 +40,10 @@ const Chat = () => {
     const { subDocuments: messages, loading, error } = useSubCollection("channels", "messages");
     const { query: searchQuery, setQuery: setSearchQuery, filteredMessages, isFiltering } = useMessageSearch(messages);
     const [inputText, setInputText] = useDraft(channelId);
+    const { uploadFiles, uploading, progress, error: uploadError, validateFiles } = useFileUpload();
 
     const displayMessages = searchQuery.trim() ? filteredMessages : messages;
-    const canSend = Boolean(channelId && user && inputText.trim());
+    const canSend = Boolean(channelId && user && (inputText.trim() || pendingFiles.length > 0));
 
     const handleScroll = useCallback(() => {
         const el = chatMessageRef.current;
@@ -55,7 +68,75 @@ const Chat = () => {
         setRetryPayload(null);
     }, [channelId]);
 
-    const doSend = async (text: string, retriesLeft = MAX_RETRIES) => {
+    const handleFilesSelected = useCallback(
+        (files: FileList | File[]) => {
+            const { valid, errors } = validateFiles(files);
+            for (const err of errors) {
+                dispatch(addToast({ kind: "error", message: err }));
+            }
+            if (valid.length > 0) {
+                setPendingFiles((prev) => {
+                    const combined = [...prev, ...valid];
+                    if (combined.length > 5) {
+                        dispatch(
+                            addToast({
+                                kind: "error",
+                                message: "一度に添付できるファイルは最大5件です。",
+                            })
+                        );
+                        return prev;
+                    }
+                    return combined;
+                });
+            }
+        },
+        [validateFiles, dispatch]
+    );
+
+    const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files.length > 0) {
+            handleFilesSelected(e.target.files);
+        }
+        // Reset so the same file can be selected again
+        e.target.value = "";
+    };
+
+    const removePendingFile = (id: string) => {
+        setPendingFiles((prev) => {
+            const removed = prev.find((f) => f.id === id);
+            if (removed?.previewUrl) {
+                URL.revokeObjectURL(removed.previewUrl);
+            }
+            return prev.filter((f) => f.id !== id);
+        });
+    };
+
+    const handleDragOver = useCallback(
+        (e: React.DragEvent) => {
+            e.preventDefault();
+            if (channelId) setDragOver(true);
+        },
+        [channelId]
+    );
+
+    const handleDragLeave = useCallback((e: React.DragEvent) => {
+        e.preventDefault();
+        setDragOver(false);
+    }, []);
+
+    const handleDrop = useCallback(
+        (e: React.DragEvent) => {
+            e.preventDefault();
+            setDragOver(false);
+            if (!channelId) return;
+            if (e.dataTransfer.files.length > 0) {
+                handleFilesSelected(e.dataTransfer.files);
+            }
+        },
+        [channelId, handleFilesSelected]
+    );
+
+    const doSend = async (text: string, retriesLeft = MAX_RETRIES, attachments: { name: string; url: string; type: string; size: number }[] = []) => {
         if (!channelId || !user) return;
 
         const author = {
@@ -65,7 +146,7 @@ const Chat = () => {
         };
 
         try {
-            await addDoc(collection(db, "channels", channelId, "messages"), {
+            const messageData: Record<string, unknown> = {
                 text,
                 author,
                 mentioned: [],
@@ -73,7 +154,11 @@ const Chat = () => {
                 deleted: false,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
-            });
+            };
+            if (attachments.length > 0) {
+                messageData.attachments = attachments;
+            }
+            await addDoc(collection(db, "channels", channelId, "messages"), messageData);
             setInputText("");
             setSendError(null);
             setRetryPayload(null);
@@ -95,14 +180,31 @@ const Chat = () => {
         setSendError(null);
         const trimmedMessage = inputText.trim();
 
-        if (!channelId || !user || !trimmedMessage) return;
+        if (!channelId || !user) return;
+        if (!trimmedMessage && pendingFiles.length === 0) return;
 
         if (trimmedMessage.length > 2000) {
             setSendError("メッセージは2000文字以内にしてください。");
             return;
         }
 
-        await doSend(trimmedMessage);
+        // Upload files first if any
+        let attachments: { name: string; url: string; type: string; size: number }[] = [];
+        if (pendingFiles.length > 0) {
+            try {
+                attachments = await uploadFiles(channelId, pendingFiles);
+                // Clean up preview URLs
+                for (const f of pendingFiles) {
+                    if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+                }
+                setPendingFiles([]);
+            } catch {
+                // error is set inside useFileUpload
+                return;
+            }
+        }
+
+        await doSend(trimmedMessage || "", MAX_RETRIES, attachments);
     };
 
     const handleRetry = () => {
@@ -149,7 +251,12 @@ const Chat = () => {
     };
 
     return (
-        <main className="chat">
+        <main
+            className={`chat${dragOver ? " chat--dragover" : ""}`}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+        >
             <ChatHeader
                 channelName={channelName}
                 searchQuery={searchQuery}
@@ -211,11 +318,77 @@ const Chat = () => {
                 <div ref={messageEndRef} />
             </div>
 
+            {dragOver && (
+                <div className="chatDropOverlay">
+                    <p>ここにファイルをドロップ</p>
+                </div>
+            )}
+
+            {pendingFiles.length > 0 && (
+                <div className="chatFilePreview">
+                    {pendingFiles.map((f) => (
+                        <div key={f.id} className="chatFilePreviewItem">
+                            {f.previewUrl ? (
+                                <img
+                                    src={f.previewUrl}
+                                    alt={f.file.name}
+                                    className="chatFilePreviewThumb"
+                                />
+                            ) : (
+                                <InsertDriveFileIcon className="chatFilePreviewIcon" />
+                            )}
+                            <div className="chatFilePreviewInfo">
+                                <span className="chatFilePreviewName">{f.file.name}</span>
+                                <span className="chatFilePreviewSize">
+                                    {formatFileSize(f.file.size)}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                className="chatFilePreviewRemove"
+                                onClick={() => removePendingFile(f.id)}
+                                aria-label={`${f.file.name}を削除`}
+                            >
+                                <CloseIcon fontSize="small" />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {uploading && (
+                <div className="chatUploadProgress">
+                    <div
+                        className="chatUploadProgressBar"
+                        style={{ width: `${progress}%` }}
+                    />
+                    <span className="chatUploadProgressText">
+                        アップロード中… {progress}%
+                    </span>
+                </div>
+            )}
+
+            {uploadError && (
+                <div className="chatSendError" role="alert">
+                    <p>{uploadError}</p>
+                </div>
+            )}
+
             <div className="chatInput">
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain"
+                    onChange={handleFileInputChange}
+                    style={{ display: "none" }}
+                />
                 <button
                     className="chatInputIcon"
                     aria-label="添付ファイルを追加"
                     type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={!channelId}
                 >
                     <AddCircleOutlineIcon />
                 </button>
@@ -234,14 +407,14 @@ const Chat = () => {
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyDown={handleKeyDown}
                         value={inputText}
-                        disabled={!channelId}
+                        disabled={!channelId || uploading}
                         maxLength={2000}
                         autoComplete="off"
                     />
                     <button
                         type="submit"
                         className="chatInputButton"
-                        disabled={!canSend}
+                        disabled={!canSend || uploading}
                         aria-label="送信"
                     >
                         送信
