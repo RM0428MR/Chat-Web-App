@@ -6,7 +6,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp, doc, updateDoc, deleteField } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../../firebase";
 import useSubCollection from "../../hooks/useSubCollection";
@@ -84,12 +84,31 @@ const Chat = () => {
 
     const uploadTextFile = async (text: string, channelId: string, uid: string): Promise<string> => {
         const timestamp = Date.now();
-        const filePath = `text-messages/${channelId}/${timestamp}_${uid}.txt`;
+        const filePath = `text-messages/${channelId}/${timestamp}_${uid}_message.txt`;
         const fileRef = ref(storage, filePath);
         const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
         await uploadBytes(fileRef, blob);
         return getDownloadURL(fileRef);
     };
+
+    const buildMessageTextData = useCallback(
+        async (text: string): Promise<{ text: string; textFileUrl?: string }> => {
+            if (!channelId || !user) {
+                throw new Error("message text cannot be built without channel and user");
+            }
+
+            const normalizedText = text.trim();
+            if (normalizedText.length > TEXT_FILE_THRESHOLD) {
+                return {
+                    text: normalizedText.slice(0, PREVIEW_LENGTH) + "...",
+                    textFileUrl: await uploadTextFile(normalizedText, channelId, user.uid),
+                };
+            }
+
+            return { text: normalizedText };
+        },
+        [channelId, user]
+    );
 
     // スクロール位置維持: loadingMore が true になったとき現在の scrollHeight を記録
     useEffect(() => {
@@ -218,14 +237,7 @@ const Chat = () => {
         };
 
         try {
-            const isLongMessage = text.length > TEXT_FILE_THRESHOLD;
-            let textFileUrl: string | undefined;
-            let displayText = text;
-
-            if (isLongMessage) {
-                textFileUrl = await uploadTextFile(text, channelId, user.uid);
-                displayText = text.slice(0, PREVIEW_LENGTH) + "...";
-            }
+            const { text: displayText, textFileUrl } = await buildMessageTextData(text);
 
             const messageData: Record<string, unknown> = {
                 text: displayText,
@@ -295,11 +307,13 @@ const Chat = () => {
     };
 
     const handleEditMessage = async (messageId: string, newText: string) => {
-        if (!channelId) return;
+        if (!channelId || !user) return;
         try {
             const msgRef = doc(db, "channels", channelId, "messages", messageId);
+            const { text, textFileUrl } = await buildMessageTextData(newText);
             await updateDoc(msgRef, {
-                text: newText,
+                text,
+                textFileUrl: textFileUrl ?? deleteField(),
                 edited: true,
                 updatedAt: serverTimestamp(),
             });
@@ -320,6 +334,17 @@ const Chat = () => {
             dispatch(addToast({ kind: "error", message: "メッセージの削除に失敗しました" }));
         }
     };
+
+    const scrollToMessage = useCallback((messageId: string) => {
+        const container = chatMessageRef.current;
+        if (!container) return;
+        const target = container.querySelector(`[data-message-id="${messageId}"]`);
+        if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            target.classList.add("message--highlight");
+            setTimeout(() => target.classList.remove("message--highlight"), 2000);
+        }
+    }, []);
 
     const handlePinMessage = async (messageId: string, pinned: boolean) => {
         if (!channelId) return;
@@ -372,6 +397,7 @@ const Chat = () => {
                 showPinnedMessages={showPinnedMessages}
                 onTogglePinnedMessages={() => setShowPinnedMessages((prev) => !prev)}
                 onUnpinMessage={(messageId) => handlePinMessage(messageId, false)}
+                onNavigateToMessage={scrollToMessage}
             />
 
             <div
