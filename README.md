@@ -100,6 +100,7 @@ make dev
 | `make ci` | CI チェック (install -> test -> build) |
 | `make deploy` | Firebase にデプロイ |
 | `make deploy-rules` | Firestore Rules のみデプロイ |
+| `make deploy-storage-cors` | Storage バケットの CORS 設定を適用 |
 | `make clean` | ビルド成果物削除 |
 
 ## プロジェクト構成
