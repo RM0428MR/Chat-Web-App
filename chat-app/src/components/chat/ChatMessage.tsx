@@ -5,6 +5,7 @@ import "./ChatMessage.scss";
 import { Avatar } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import PushPinIcon from "@mui/icons-material/PushPin";
 import DescriptionIcon from "@mui/icons-material/Description";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { MessageDocument } from "../../Types";
@@ -24,9 +25,10 @@ type Props = {
     isOwn: boolean;
     onEdit: (messageId: string, newText: string) => void;
     onDelete: (messageId: string) => void;
+    onPin: (messageId: string, pinned: boolean) => void;
 };
 
-const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete }: Props) => {
+const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Props) => {
     const [editing, setEditing] = useState(false);
     const [editText, setEditText] = useState(doc.text);
     const channelId = useAppSelector((state) => state.channel.channelId);
@@ -91,6 +93,12 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete }: Props) => {
                     </time>
                     {doc.edited && (
                         <span className="messageEdited">（編集済み）</span>
+                    )}
+                    {doc.pinned && (
+                        <span className="messagePinned">
+                            <PushPinIcon style={{ fontSize: 12 }} />
+                            ピン留め済み
+                        </span>
                     )}
                 </h4>
                 {editing ? (
@@ -196,6 +204,14 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete }: Props) => {
             {!editing && (
                 <div className="messageActions">
                     <ReactionPicker onSelect={toggleReaction} />
+                    <button
+                        className={`messageActionButton${doc.pinned ? " messageActionButton--active" : ""}`}
+                        onClick={() => onPin(doc.id, !doc.pinned)}
+                        aria-label={doc.pinned ? "ピン留めを解除" : "ピン留めする"}
+                        type="button"
+                    >
+                        <PushPinIcon fontSize="small" />
+                    </button>
                     {isOwn && (
                         <>
                             <button

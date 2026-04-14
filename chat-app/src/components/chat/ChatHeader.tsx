@@ -7,15 +7,28 @@ import HelpIcon from "@mui/icons-material/Help";
 import MenuIcon from "@mui/icons-material/Menu";
 import { useAppDispatch } from "../../app/hooks";
 import { toggleSidebar } from "../../features/uiSlice";
+import PinnedMessages from "./PinnedMessages";
+import usePinnedMessages from "../../hooks/usePinnedMessages";
 
 type Props = {
     channelName: string | null;
     searchQuery: string;
     onSearchChange: (query: string) => void;
+    showPinnedMessages: boolean;
+    onTogglePinnedMessages: () => void;
+    onUnpinMessage: (messageId: string) => void;
 };
 
-const ChatHeader = ({ channelName, searchQuery, onSearchChange }: Props) => {
+const ChatHeader = ({
+    channelName,
+    searchQuery,
+    onSearchChange,
+    showPinnedMessages,
+    onTogglePinnedMessages,
+    onUnpinMessage,
+}: Props) => {
     const dispatch = useAppDispatch();
+    const { pinnedMessages } = usePinnedMessages();
 
     return (
         <header className="chatHeader">
@@ -40,9 +53,27 @@ const ChatHeader = ({ channelName, searchQuery, onSearchChange }: Props) => {
                 <button className="chatHeaderIcon" aria-label="通知" type="button">
                     <NotificationsIcon />
                 </button>
-                <button className="chatHeaderIcon" aria-label="ピン留め" type="button">
-                    <PushPinIcon />
-                </button>
+                <div className="chatHeaderPinWrapper">
+                    <button
+                        className={`chatHeaderIcon${showPinnedMessages ? " chatHeaderIcon--active" : ""}`}
+                        aria-label="ピン留め"
+                        type="button"
+                        onClick={onTogglePinnedMessages}
+                    >
+                        <PushPinIcon />
+                        {pinnedMessages.length > 0 && (
+                            <span className="chatHeaderPinBadge">
+                                {pinnedMessages.length}
+                            </span>
+                        )}
+                    </button>
+                    {showPinnedMessages && (
+                        <PinnedMessages
+                            onUnpin={onUnpinMessage}
+                            onClose={onTogglePinnedMessages}
+                        />
+                    )}
+                </div>
                 <button className="chatHeaderIcon" aria-label="メンバー一覧" type="button">
                     <PeopleAltIcon />
                 </button>
