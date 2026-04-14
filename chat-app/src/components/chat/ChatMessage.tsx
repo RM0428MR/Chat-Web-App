@@ -1,6 +1,7 @@
-import { memo, useState } from "react";
+import { memo, useState, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkBreaks from "remark-breaks";
 import "./ChatMessage.scss";
 import { Avatar } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
@@ -8,6 +9,10 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import DescriptionIcon from "@mui/icons-material/Description";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import DownloadIcon from "@mui/icons-material/Download";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { MessageDocument } from "../../Types";
 
 const formatFileSize = (bytes: number): string => {
@@ -31,6 +36,12 @@ type Props = {
 const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Props) => {
     const [editing, setEditing] = useState(false);
     const [editText, setEditText] = useState(doc.text);
+    const [editLoading, setEditLoading] = useState(false);
+    const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+    const [textExpanded, setTextExpanded] = useState(false);
+    const [fullText, setFullText] = useState<string | null>(null);
+    const [fullTextLoading, setFullTextLoading] = useState(false);
+    const [textFileContent, setTextFileContent] = useState<string | null>(null);
     const channelId = useAppSelector((state) => state.channel.channelId);
     const user = useAppSelector((state) => state.user.user);
     const { reactions, toggleReaction } = useReactions(channelId, doc.id);
@@ -43,10 +54,68 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
         ? doc.createdAt.toDate().toISOString()
         : undefined;
 
+    const fetchTextContent = useCallback(async (url: string) => {
+        const res = await fetch(url);
+        return res.text();
+    }, []);
+
+    const fetchFullText = useCallback(async () => {
+        if (!doc.textFileUrl || fullText !== null) return;
+        setFullTextLoading(true);
+        try {
+            const text = await fetchTextContent(doc.textFileUrl);
+            setFullText(text);
+        } catch {
+            setFullText("全文の取得に失敗しました。");
+        } finally {
+            setFullTextLoading(false);
+        }
+    }, [doc.textFileUrl, fetchTextContent, fullText]);
+
+    const handleExpandToggle = useCallback(() => {
+        if (!textExpanded && fullText === null) {
+            fetchFullText();
+        }
+        setTextExpanded((prev) => !prev);
+    }, [textExpanded, fullText, fetchFullText]);
+
+    const handleViewTextFile = useCallback(async () => {
+        if (!doc.textFileUrl) return;
+        if (textFileContent !== null) {
+            setLightboxUrl(null);
+            setTextFileContent(textFileContent);
+            return;
+        }
+        try {
+            const text = await fetchTextContent(doc.textFileUrl);
+            setTextFileContent(text);
+        } catch {
+            setTextFileContent("ファイルの取得に失敗しました。");
+        }
+    }, [doc.textFileUrl, fetchTextContent, textFileContent]);
+
+    const handleDownload = useCallback(async (url: string, filename: string) => {
+        try {
+            const res = await fetch(url);
+            const blob = await res.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(blobUrl);
+        } catch {
+            console.error("ダウンロードに失敗しました");
+        }
+    }, []);
+
     const handleEditSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         const trimmed = editText.trim();
-        if (trimmed && trimmed !== doc.text) {
+        const originalText = doc.textFileUrl ? fullText ?? doc.text : doc.text;
+        if (trimmed && trimmed !== originalText) {
             onEdit(doc.id, trimmed);
         }
         setEditing(false);
@@ -58,6 +127,28 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
             setEditing(false);
         }
     };
+
+    const handleStartEditing = useCallback(async () => {
+        if (editing || editLoading) return;
+
+        if (!doc.textFileUrl) {
+            setEditText(doc.text);
+            setEditing(true);
+            return;
+        }
+
+        setEditLoading(true);
+        try {
+            const nextText = fullText ?? await fetchTextContent(doc.textFileUrl);
+            setFullText(nextText);
+            setEditText(nextText);
+        } catch {
+            setEditText(doc.text);
+        } finally {
+            setEditLoading(false);
+            setEditing(true);
+        }
+    }, [doc.text, doc.textFileUrl, editLoading, editing, fetchTextContent, fullText]);
 
     if (doc.deleted) {
         return (
@@ -80,7 +171,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
     }
 
     return (
-        <article className="message">
+        <article className="message" data-message-id={doc.id}>
             <Avatar
                 src={doc.author.photoUrl ?? undefined}
                 alt={doc.author.displayName}
@@ -103,13 +194,18 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                 </h4>
                 {editing ? (
                     <form onSubmit={handleEditSubmit} className="messageEditForm">
-                        <input
-                            type="text"
+                        <textarea
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
-                            onKeyDown={handleEditKeyDown}
-                            maxLength={2000}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                    e.preventDefault();
+                                    handleEditSubmit(e);
+                                }
+                                handleEditKeyDown(e);
+                            }}
                             autoFocus
+                            rows={3}
                             aria-label="メッセージを編集"
                         />
                         <div className="messageEditActions">
@@ -130,35 +226,98 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                     </form>
                 ) : (
                     <>
-                        <div className="messageMarkdown">
-                            <ReactMarkdown
-                                remarkPlugins={[remarkGfm]}
-                                components={{
-                                    // リンクを新しいタブで開く
-                                    a: ({ children, ...props }) => (
-                                        <a
-                                            {...props}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
+                        {doc.textFileUrl ? (
+                            <div className="messageTextFile">
+                                <div
+                                    className={`messageTextFilePreview${textExpanded ? " messageTextFilePreview--expanded" : ""}`}
+                                >
+                                    <div className="messageMarkdown messageMarkdown--compact">
+                                        <ReactMarkdown
+                                            remarkPlugins={[remarkGfm, remarkBreaks]}
+                                            components={{
+                                                // リンクを新しいタブで開く
+                                                a: ({ children, ...props }) => (
+                                                    <a
+                                                        {...props}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                    >
+                                                        {children}
+                                                    </a>
+                                                ),
+                                            }}
                                         >
-                                            {children}
-                                        </a>
-                                    ),
-                                }}
-                            >
-                                {doc.text}
-                            </ReactMarkdown>
-                        </div>
-                        {doc.textFileUrl && (
-                            <a
-                                href={doc.textFileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="messageTextFileLink"
-                            >
-                                <DescriptionIcon fontSize="small" />
-                                全文を表示
-                            </a>
+                                            {textExpanded && fullText ? fullText : doc.text}
+                                        </ReactMarkdown>
+                                    </div>
+                                    {textExpanded && fullTextLoading && (
+                                        <p className="messageTextFileLoading">読み込み中...</p>
+                                    )}
+                                </div>
+                                <div className="messageTextFileToolbar">
+                                    <button
+                                        type="button"
+                                        className="messageTextFileToggle"
+                                        onClick={handleExpandToggle}
+                                        aria-expanded={textExpanded}
+                                        aria-label={textExpanded ? "全文を折りたたむ" : "全文を展開"}
+                                        title={textExpanded ? "折りたたむ" : "全文を展開"}
+                                    >
+                                        {textExpanded ? (
+                                            <ExpandLessIcon fontSize="small" />
+                                        ) : (
+                                            <ExpandMoreIcon fontSize="small" />
+                                        )}
+                                    </button>
+                                    <div className="messageTextFileMeta" aria-hidden="true">
+                                        <DescriptionIcon fontSize="small" />
+                                        <div className="messageTextFileMetaText">
+                                            <span className="messageTextFileName">message.txt</span>
+                                            <span className="messageTextFileCaption">長文メッセージ</span>
+                                        </div>
+                                    </div>
+                                    <div className="messageTextFileActions">
+                                        <button
+                                            type="button"
+                                            className="messageTextFileIconButton"
+                                            onClick={handleViewTextFile}
+                                            aria-label="ファイルを表示"
+                                            title="ファイルを表示"
+                                        >
+                                            <VisibilityOutlinedIcon fontSize="small" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="messageTextFileIconButton"
+                                            onClick={() => handleDownload(doc.textFileUrl, "message.txt")}
+                                            aria-label="message.txt をダウンロード"
+                                            title="ダウンロード"
+                                        >
+                                            <DownloadIcon fontSize="small" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="messageMarkdown">
+                                <ReactMarkdown
+                                    remarkPlugins={[remarkGfm, remarkBreaks]}
+                                    components={{
+                                        // リンクを新しいタブで開く
+                                        a: ({ children, ...props }) => (
+                                            <a
+                                                {...props}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                {children}
+                                            </a>
+                                        ),
+                                    }}
+                                >
+                                    {doc.text}
+                                </ReactMarkdown>
+                            </div>
                         )}
                     </>
                 )}
@@ -166,23 +325,26 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                     <div className="messageAttachments">
                         {doc.attachments.map((att, i) =>
                             att.type.startsWith("image/") ? (
-                                <a
-                                    key={i}
-                                    href={att.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="messageAttachmentImage"
-                                >
-                                    <img src={att.url} alt={att.name} />
-                                </a>
+                                <div key={i} className="messageAttachmentWrapper">
+                                    <button
+                                        type="button"
+                                        className="messageAttachmentImage"
+                                        onClick={() => setLightboxUrl(att.url)}
+                                        aria-label={`${att.name} を拡大表示`}
+                                    >
+                                        <img src={att.url} alt={att.name} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="messageAttachmentDownload"
+                                        onClick={() => handleDownload(att.url, att.name)}
+                                        aria-label={`${att.name} をダウンロード`}
+                                    >
+                                        <DownloadIcon fontSize="small" />
+                                    </button>
+                                </div>
                             ) : (
-                                <a
-                                    key={i}
-                                    href={att.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="messageAttachmentFile"
-                                >
+                                <div key={i} className="messageAttachmentFile">
                                     <InsertDriveFileIcon fontSize="small" />
                                     <span className="messageAttachmentFileName">
                                         {att.name}
@@ -190,7 +352,15 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                                     <span className="messageAttachmentFileSize">
                                         {formatFileSize(att.size)}
                                     </span>
-                                </a>
+                                    <button
+                                        type="button"
+                                        className="messageAttachmentDownload"
+                                        onClick={() => handleDownload(att.url, att.name)}
+                                        aria-label={`${att.name} をダウンロード`}
+                                    >
+                                        <DownloadIcon fontSize="small" />
+                                    </button>
+                                </div>
                             )
                         )}
                     </div>
@@ -216,12 +386,10 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                         <>
                             <button
                                 className="messageActionButton"
-                                onClick={() => {
-                                    setEditText(doc.text);
-                                    setEditing(true);
-                                }}
-                                aria-label="メッセージを編集"
+                                onClick={handleStartEditing}
+                                aria-label={editLoading ? "メッセージ全文を読み込み中" : "メッセージを編集"}
                                 type="button"
+                                disabled={editLoading}
                             >
                                 <EditIcon fontSize="small" />
                             </button>
@@ -235,6 +403,48 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                             </button>
                         </>
                     )}
+                </div>
+            )}
+            {lightboxUrl && (
+                <div
+                    className="messageLightbox"
+                    onClick={() => setLightboxUrl(null)}
+                    role="dialog"
+                    aria-label="画像プレビュー"
+                >
+                    <img
+                        src={lightboxUrl}
+                        alt="拡大画像"
+                        onClick={(e) => e.stopPropagation()}
+                    />
+                </div>
+            )}
+            {textFileContent !== null && (
+                <div
+                    className="messageLightbox"
+                    onClick={() => setTextFileContent(null)}
+                    role="dialog"
+                    aria-label="テキストファイル表示"
+                >
+                    <div
+                        className="messageTextFileModal"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="messageTextFileModalHeader">
+                            <DescriptionIcon fontSize="small" />
+                            <span>message.txt</span>
+                            <button
+                                type="button"
+                                onClick={() => setTextFileContent(null)}
+                                aria-label="閉じる"
+                            >
+                                &times;
+                            </button>
+                        </div>
+                        <div className="messageTextFileModalBody">
+                            <pre>{textFileContent}</pre>
+                        </div>
+                    </div>
                 </div>
             )}
         </article>

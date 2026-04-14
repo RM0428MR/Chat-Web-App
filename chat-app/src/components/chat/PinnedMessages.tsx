@@ -7,9 +7,10 @@ import usePinnedMessages from "../../hooks/usePinnedMessages";
 type Props = {
     onUnpin: (messageId: string) => void;
     onClose: () => void;
+    onNavigate: (messageId: string) => void;
 };
 
-const PinnedMessages = ({ onUnpin, onClose }: Props) => {
+const PinnedMessages = ({ onUnpin, onClose, onNavigate }: Props) => {
     const { pinnedMessages, loading } = usePinnedMessages();
 
     return (
@@ -40,17 +41,29 @@ const PinnedMessages = ({ onUnpin, onClose }: Props) => {
 
                 {pinnedMessages.map((msg) => (
                     <div key={msg.id} className="pinnedMessageItem">
-                        <Avatar
-                            src={msg.author.photoUrl ?? undefined}
-                            alt={msg.author.displayName}
-                            sx={{ width: 28, height: 28 }}
-                        />
-                        <div className="pinnedMessageContent">
-                            <span className="pinnedMessageAuthor">
-                                {msg.author.displayName}
-                            </span>
-                            <p className="pinnedMessageText">{msg.text}</p>
-                        </div>
+                        <button
+                            className="pinnedMessageNavigate"
+                            onClick={() => {
+                                onClose();
+                                requestAnimationFrame(() => {
+                                    onNavigate(msg.id);
+                                });
+                            }}
+                            type="button"
+                            aria-label={`メッセージに移動: ${msg.text.slice(0, 50)}`}
+                        >
+                            <Avatar
+                                src={msg.author.photoUrl ?? undefined}
+                                alt={msg.author.displayName}
+                                sx={{ width: 28, height: 28 }}
+                            />
+                            <div className="pinnedMessageContent">
+                                <span className="pinnedMessageAuthor">
+                                    {msg.author.displayName}
+                                </span>
+                                <p className="pinnedMessageText">{msg.text}</p>
+                            </div>
+                        </button>
                         <button
                             className="pinnedMessageUnpin"
                             onClick={() => onUnpin(msg.id)}
