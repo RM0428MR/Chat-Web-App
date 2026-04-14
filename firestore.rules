@@ -21,6 +21,28 @@ service cloud.firestore {
       return ch.isPublic == true;
     }
 
+    function hasOnlyUpdatableMessageKeys(data) {
+      return data.keys().hasOnly([
+        "text",
+        "author",
+        "mentioned",
+        "edited",
+        "deleted",
+        "pinned",
+        "pinnedAt",
+        "createdAt",
+        "updatedAt"
+      ]);
+    }
+
+    function isValidPinnedState(data) {
+      return data.pinned in [true, false]
+        && (
+          (data.pinned == true && data.pinnedAt is timestamp)
+          || (data.pinned == false && data.pinnedAt == null)
+        );
+    }
+
     // ---------- users ----------
     match /users/{uid} {
       allow read: if isSignedIn();
@@ -81,18 +103,33 @@ service cloud.firestore {
 
         allow update: if isSignedIn()
           && (isChannelMember(channelId) || isPublicChannel(channelId))
-          && resource.data.author.uid == request.auth.uid
+          && hasOnlyUpdatableMessageKeys(request.resource.data)
           && request.resource.data.author == resource.data.author
+          && request.resource.data.mentioned == resource.data.mentioned
           && request.resource.data.createdAt == resource.data.createdAt
           && (
             // 編集
-            (request.resource.data.edited == true
+            (resource.data.author.uid == request.auth.uid
+              && request.resource.data.edited == true
               && request.resource.data.deleted == false
+              && request.resource.data.pinned == resource.data.pinned
+              && request.resource.data.pinnedAt == resource.data.pinnedAt
               && request.resource.data.text.size() >= 1
               && request.resource.data.text.size() <= 2000)
             ||
             // 論理削除
-            (request.resource.data.deleted == true)
+            (resource.data.author.uid == request.auth.uid
+              && request.resource.data.text == resource.data.text
+              && request.resource.data.edited == resource.data.edited
+              && request.resource.data.deleted == true
+              && request.resource.data.pinned == resource.data.pinned
+              && request.resource.data.pinnedAt == resource.data.pinnedAt)
+            ||
+            // ピン留め / 解除
+            (request.resource.data.text == resource.data.text
+              && request.resource.data.edited == resource.data.edited
+              && request.resource.data.deleted == resource.data.deleted
+              && isValidPinnedState(request.resource.data))
           );
 
         allow delete: if false;

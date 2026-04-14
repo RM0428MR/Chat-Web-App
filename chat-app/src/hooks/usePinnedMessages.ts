@@ -4,7 +4,6 @@ import {
     onSnapshot,
     query,
     where,
-    orderBy,
     Timestamp,
 } from "firebase/firestore";
 import { db } from "../firebase";
