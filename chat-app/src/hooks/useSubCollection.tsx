@@ -55,6 +55,7 @@ function toMessageDocument(
         mentioned: data.mentioned ?? [],
         edited: data.edited ?? false,
         deleted: data.deleted ?? false,
+        attachments: data.attachments,
         createdAt: data.createdAt ?? data.timestamp ?? null,
         updatedAt: data.updatedAt ?? null,
     };
