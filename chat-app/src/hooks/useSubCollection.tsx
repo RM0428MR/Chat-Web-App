@@ -51,6 +51,8 @@ const useSubCollection = (
                         mentioned?: string[];
                         edited?: boolean;
                         deleted?: boolean;
+                        pinned?: boolean;
+                        pinnedAt?: Timestamp | null;
                     };
 
                     // 旧フォーマット(user)から新フォーマット(author)への互換変換
@@ -74,6 +76,8 @@ const useSubCollection = (
                         mentioned: data.mentioned ?? [],
                         edited: data.edited ?? false,
                         deleted: data.deleted ?? false,
+                        pinned: data.pinned ?? false,
+                        pinnedAt: data.pinnedAt ?? null,
                         createdAt: data.createdAt ?? data.timestamp ?? null,
                         updatedAt: data.updatedAt ?? null,
                     };

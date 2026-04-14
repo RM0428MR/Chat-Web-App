@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./Chat.scss";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
+import PinnedMessages from "./PinnedMessages";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import { addDoc, collection, serverTimestamp, doc, updateDoc } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp, doc, updateDoc, deleteField } from "firebase/firestore";
 import { db } from "../../firebase";
 import useSubCollection from "../../hooks/useSubCollection";
 import useMessageSearch from "../../hooks/useMessageSearch";
@@ -17,6 +18,7 @@ const MAX_RETRIES = 2;
 const Chat = () => {
     const [sendError, setSendError] = useState<string | null>(null);
     const [retryPayload, setRetryPayload] = useState<{ text: string } | null>(null);
+    const [showPinnedMessages, setShowPinnedMessages] = useState(false);
     const messageEndRef = useRef<HTMLDivElement>(null);
     const chatMessageRef = useRef<HTMLDivElement>(null);
     const isNearBottomRef = useRef(true);
@@ -138,6 +140,20 @@ const Chat = () => {
         }
     };
 
+    const handlePinMessage = async (messageId: string, pinned: boolean) => {
+        if (!channelId) return;
+        try {
+            const msgRef = doc(db, "channels", channelId, "messages", messageId);
+            await updateDoc(msgRef, {
+                pinned,
+                pinnedAt: pinned ? serverTimestamp() : null,
+                updatedAt: serverTimestamp(),
+            });
+        } catch {
+            dispatch(addToast({ kind: "error", message: "ピン留めの更新に失敗しました" }));
+        }
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
             e.preventDefault();
@@ -154,6 +170,9 @@ const Chat = () => {
                 channelName={channelName}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                showPinnedMessages={showPinnedMessages}
+                onTogglePinnedMessages={() => setShowPinnedMessages((prev) => !prev)}
+                onUnpinMessage={(messageId) => handlePinMessage(messageId, false)}
             />
 
             <div
@@ -206,6 +225,7 @@ const Chat = () => {
                         isOwn={msg.author.uid === user?.uid}
                         onEdit={handleEditMessage}
                         onDelete={handleDeleteMessage}
+                        onPin={handlePinMessage}
                     />
                 ))}
                 <div ref={messageEndRef} />

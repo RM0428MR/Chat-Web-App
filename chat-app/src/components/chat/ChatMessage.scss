@@ -46,6 +46,15 @@
     font-weight: var(--font-weight-regular);
   }
 
+  .messagePinned {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--color-accent-primary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+  }
+
   .messageActions {
     display: flex;
     gap: var(--space-1);
@@ -80,6 +89,10 @@
       &:focus-visible {
         outline: 2px solid var(--color-accent-primary);
         outline-offset: 2px;
+      }
+
+      &--active {
+        color: var(--color-accent-primary);
       }
     }
   }
