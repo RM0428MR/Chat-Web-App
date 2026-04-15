@@ -6,7 +6,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import { addDoc, collection, serverTimestamp, doc, updateDoc, deleteField } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp, doc, updateDoc, deleteField, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../../firebase";
 import useSubCollection from "../../hooks/useSubCollection";
@@ -30,6 +30,8 @@ const Chat = () => {
     const [sendError, setSendError] = useState<string | null>(null);
     const [retryPayload, setRetryPayload] = useState<{ text: string } | null>(null);
     const [showPinnedMessages, setShowPinnedMessages] = useState(false);
+    const [showMemberList, setShowMemberList] = useState(false);
+    const [memberMap, setMemberMap] = useState<Record<string, boolean> | undefined>(undefined);
     const [pendingFiles, setPendingFiles] = useState<FileWithPreview[]>([]);
     const [dragOver, setDragOver] = useState(false);
     const messageEndRef = useRef<HTMLDivElement>(null);
@@ -80,6 +82,21 @@ const Chat = () => {
     useEffect(() => {
         setSendError(null);
         setRetryPayload(null);
+        setShowMemberList(false);
+    }, [channelId]);
+
+    // Listen to channel document for member map
+    useEffect(() => {
+        if (!channelId) {
+            setMemberMap(undefined);
+            return;
+        }
+        const channelRef = doc(db, "channels", channelId);
+        const unsubscribe = onSnapshot(channelRef, (snapshot) => {
+            const data = snapshot.data();
+            setMemberMap((data?.members as Record<string, boolean>) ?? undefined);
+        });
+        return unsubscribe;
     }, [channelId]);
 
     const uploadTextFile = async (text: string, channelId: string, uid: string): Promise<string> => {
@@ -392,12 +409,16 @@ const Chat = () => {
         >
             <ChatHeader
                 channelName={channelName}
+                channelId={channelId}
+                memberMap={memberMap}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 showPinnedMessages={showPinnedMessages}
                 onTogglePinnedMessages={() => setShowPinnedMessages((prev) => !prev)}
                 onUnpinMessage={(messageId) => handlePinMessage(messageId, false)}
                 onNavigateToMessage={scrollToMessage}
+                showMemberList={showMemberList}
+                onToggleMemberList={() => setShowMemberList((prev) => !prev)}
             />
 
             <div
