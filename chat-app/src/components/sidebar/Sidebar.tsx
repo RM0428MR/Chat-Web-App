@@ -11,6 +11,7 @@ import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import useCollection from "../../hooks/useCollection";
 import { setChannelInfo } from "../../features/channelSlice";
 import useUnreadChannels from "../../hooks/useUnreadChannels";
+import useMarkAsRead from "../../hooks/useMarkAsRead";
 import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -46,7 +47,8 @@ const Sidebar = () => {
     const navigate = useNavigate();
     const { documents: channels, loading, error } = useCollection("channels");
     const { documents: users } = useCollection("users");
-    const unreadChannels = useUnreadChannels(channels);
+    const unreadChannelIds = useUnreadChannels(channels, currentChannel.channelId);
+    const markAsRead = useMarkAsRead();
     const [dmModalOpen, setDmModalOpen] = useState(false);
     const usersById = useMemo(
         () => new Map(users.map((candidate) => [candidate.id, candidate] as const)),
@@ -55,6 +57,8 @@ const Sidebar = () => {
 
     const publicChannels = channels.filter((ch) => !ch.isDM);
     const dmChannels = channels.filter((ch) => ch.isDM);
+    const currentChannelDocument =
+        channels.find((channel) => channel.id === currentChannel.channelId) ?? null;
 
     const handleAddChannel = () => {
         dispatch(setCreateChannelModalOpen(true));
@@ -134,11 +138,18 @@ const Sidebar = () => {
                                 <li className="sidebarStatus">チャンネルがありません</li>
                             )}
                             {publicChannels.map((channel) => (
-                                <SidebarChannel channel={channel} key={channel.id} hasUnread={unreadChannels.has(channel.id)} />
+                                <SidebarChannel
+                                    channel={channel}
+                                    key={channel.id}
+                                    isUnread={unreadChannelIds.has(channel.id)}
+                                    onBeforeNavigate={() => {
+                                        markAsRead(currentChannelDocument ?? currentChannel.channelId);
+                                        markAsRead(channel);
+                                    }}
+                                />
                             ))}
                         </ul>
 
-                        {/* DM セクション */}
                         <div className="sidebarChannelsHeader">
                             <div className="sidebarHeader">
                                 <ExpandMoreIcon aria-hidden="true" />
@@ -164,7 +175,11 @@ const Sidebar = () => {
                                     key={channel.id}
                                     isDM
                                     label={buildDirectMessageLabel(channel, user?.uid, usersById)}
-                                    hasUnread={unreadChannels.has(channel.id)}
+                                    isUnread={unreadChannelIds.has(channel.id)}
+                                    onBeforeNavigate={() => {
+                                        markAsRead(currentChannelDocument ?? currentChannel.channelId);
+                                        markAsRead(channel);
+                                    }}
                                 />
                             ))}
                         </ul>
