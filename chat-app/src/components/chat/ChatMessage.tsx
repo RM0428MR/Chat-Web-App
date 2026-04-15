@@ -7,6 +7,7 @@ import { Avatar } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import PushPinIcon from "@mui/icons-material/PushPin";
+import ReplyIcon from "@mui/icons-material/Reply";
 import DescriptionIcon from "@mui/icons-material/Description";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -16,16 +17,16 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { ref as storageRef, getBlob } from "firebase/storage";
 import { MessageDocument } from "../../Types";
 import { storage } from "../../firebase";
+import ReactionPicker from "./ReactionPicker";
+import ReactionBar from "./ReactionBar";
+import useReactions from "../../hooks/useReactions";
+import { useAppSelector } from "../../app/hooks";
 
 const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
-import ReactionPicker from "./ReactionPicker";
-import ReactionBar from "./ReactionBar";
-import useReactions from "../../hooks/useReactions";
-import { useAppSelector } from "../../app/hooks";
 
 /**
  * Splits a text string into segments, wrapping @mentions in highlighted spans.
@@ -62,9 +63,10 @@ type Props = {
     onEdit: (messageId: string, newText: string) => void;
     onDelete: (messageId: string) => void;
     onPin: (messageId: string, pinned: boolean) => void;
+    onReply: (message: MessageDocument) => void;
 };
 
-const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Props) => {
+const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onReply }: Props) => {
     const [editing, setEditing] = useState(false);
     const [editText, setEditText] = useState(doc.text);
     const [editLoading, setEditLoading] = useState(false);
@@ -307,6 +309,18 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                     </form>
                 ) : (
                     <>
+                        {doc.replyTo && (
+                            <div className="messageReply" aria-label="返信元メッセージ">
+                                <span className="messageReplyAuthor">
+                                    {doc.replyTo.authorDisplayName}
+                                </span>
+                                <p>
+                                    {doc.replyTo.deleted
+                                        ? "このメッセージは削除されました"
+                                        : doc.replyTo.text}
+                                </p>
+                            </div>
+                        )}
                         {doc.textFileUrl ? (
                             <div className="messageTextFile">
                                 <div
@@ -433,6 +447,14 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
             {!editing && (
                 <div className="messageActions">
                     <ReactionPicker onSelect={toggleReaction} />
+                    <button
+                        className="messageActionButton"
+                        onClick={() => onReply(doc)}
+                        aria-label="メッセージに返信"
+                        type="button"
+                    >
+                        <ReplyIcon fontSize="small" />
+                    </button>
                     <button
                         className={`messageActionButton${doc.pinned ? " messageActionButton--active" : ""}`}
                         onClick={() => onPin(doc.id, !doc.pinned)}
