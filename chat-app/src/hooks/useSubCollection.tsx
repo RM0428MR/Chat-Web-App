@@ -4,7 +4,7 @@ import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { Author, MessageDocument } from "../Types";
 
-const MESSAGE_LIMIT = 50;
+const MAX_LOADED_MESSAGES = 300;
 
 interface UseSubCollectionResult {
     subDocuments: MessageDocument[];
@@ -79,13 +79,13 @@ const useSubCollection = (
                     };
                 });
 
-                // createdAt 昇順でソートし、最新 MESSAGE_LIMIT 件に絞る
+                // createdAt 昇順でソートし、最新 MAX_LOADED_MESSAGES 件に絞る
                 const sorted = results.sort((a, b) => {
                     const aTime = a.createdAt?.toMillis() ?? 0;
                     const bTime = b.createdAt?.toMillis() ?? 0;
                     return aTime - bTime;
                 });
-                setSubDocuments(sorted.slice(-MESSAGE_LIMIT));
+                setSubDocuments(sorted.slice(-MAX_LOADED_MESSAGES));
                 setLoading(false);
             },
             (err) => {

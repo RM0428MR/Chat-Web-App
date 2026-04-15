@@ -48,15 +48,20 @@ const ChatHeader = ({ channelName, searchQuery, onSearchChange }: Props) => {
                 </button>
                 <div className="chatHeaderSearch">
                     <label htmlFor="header-search" className="srOnly">
-                        メッセージを検索
+                        読み込み済みメッセージを検索
                     </label>
                     <input
                         id="header-search"
                         type="search"
-                        placeholder="検索"
+                        placeholder="読み込み済みメッセージを検索"
                         value={searchQuery}
                         onChange={(e) => onSearchChange(e.target.value)}
+                        maxLength={100}
+                        aria-describedby="header-search-help"
                     />
+                    <span id="header-search-help" className="srOnly">
+                        現在読み込まれているメッセージのみを検索します。
+                    </span>
                     <SearchIcon aria-hidden="true" />
                 </div>
                 <button className="chatHeaderIcon" aria-label="ヘルプ" type="button">
