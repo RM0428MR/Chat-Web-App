@@ -7,7 +7,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import { addDoc, collection, serverTimestamp, doc, updateDoc, deleteField } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp, doc, updateDoc, deleteField, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../../firebase";
 import useSubCollection from "../../hooks/useSubCollection";
@@ -16,6 +16,9 @@ import useDraft from "../../hooks/useDraft";
 import useFileUpload, { FileWithPreview } from "../../hooks/useFileUpload";
 import useUsers from "../../hooks/useUsers";
 import { UserInfo } from "../../hooks/useUsers";
+import useTypingIndicator from "../../hooks/useTypingIndicator";
+import TypingIndicator from "./TypingIndicator";
+import useMarkAsRead from "../../hooks/useMarkAsRead";
 import { addToast } from "../../features/uiSlice";
 
 const SCROLL_THRESHOLD = 100;
@@ -33,6 +36,8 @@ const Chat = () => {
     const [sendError, setSendError] = useState<string | null>(null);
     const [retryPayload, setRetryPayload] = useState<{ text: string } | null>(null);
     const [showPinnedMessages, setShowPinnedMessages] = useState(false);
+    const [showMemberList, setShowMemberList] = useState(false);
+    const [memberMap, setMemberMap] = useState<Record<string, boolean> | undefined>(undefined);
     const [pendingFiles, setPendingFiles] = useState<FileWithPreview[]>([]);
     const [dragOver, setDragOver] = useState(false);
     const messageEndRef = useRef<HTMLDivElement>(null);
@@ -58,6 +63,8 @@ const Chat = () => {
     const [inputText, setInputText] = useDraft(channelId);
     const { uploadFiles, uploading, progress, error: uploadError, validateFiles } = useFileUpload();
     const { users } = useUsers();
+    const { typingUsers, sendTyping, clearTyping } = useTypingIndicator(channelId);
+    const markAsRead = useMarkAsRead();
 
     // Mention autocomplete state
     const [mentionQuery, setMentionQuery] = useState("");
@@ -93,7 +100,29 @@ const Chat = () => {
         setRetryPayload(null);
         mentionedUidsRef.current.clear();
         setMentionVisible(false);
+        setShowMemberList(false);
     }, [channelId]);
+
+    // Listen to channel document for member map
+    useEffect(() => {
+        if (!channelId) {
+            setMemberMap(undefined);
+            return;
+        }
+        const channelRef = doc(db, "channels", channelId);
+        const unsubscribe = onSnapshot(channelRef, (snapshot) => {
+            const data = snapshot.data();
+            setMemberMap((data?.members as Record<string, boolean>) ?? undefined);
+        });
+        return unsubscribe;
+    }, [channelId]);
+
+    // Mark channel as read when switching channels or when new messages arrive
+    useEffect(() => {
+        if (channelId) {
+            markAsRead(channelId);
+        }
+    }, [channelId, messages, markAsRead]);
 
     const uploadTextFile = async (text: string, channelId: string, uid: string): Promise<string> => {
         const timestamp = Date.now();
@@ -270,6 +299,7 @@ const Chat = () => {
             }
 
             await addDoc(collection(db, "channels", channelId, "messages"), messageData);
+            clearTyping();
             setInputText("");
             setSendError(null);
             setRetryPayload(null);
@@ -497,12 +527,16 @@ const Chat = () => {
         >
             <ChatHeader
                 channelName={channelName}
+                channelId={channelId}
+                memberMap={memberMap}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 showPinnedMessages={showPinnedMessages}
                 onTogglePinnedMessages={() => setShowPinnedMessages((prev) => !prev)}
                 onUnpinMessage={(messageId) => handlePinMessage(messageId, false)}
                 onNavigateToMessage={scrollToMessage}
+                showMemberList={showMemberList}
+                onToggleMemberList={() => setShowMemberList((prev) => !prev)}
             />
 
             <div
@@ -639,6 +673,8 @@ const Chat = () => {
                 </div>
             )}
 
+            <TypingIndicator typingUsers={typingUsers} />
+
             <div className="chatInput">
                 <input
                     ref={fileInputRef}
@@ -679,6 +715,7 @@ const Chat = () => {
                         onChange={(e) => {
                             setInputText(e.target.value);
                             detectMentionQuery(e.target);
+                            sendTyping();
                         }}
                         onKeyDown={handleKeyDown}
                         value={inputText}
