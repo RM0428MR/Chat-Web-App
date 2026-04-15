@@ -48,7 +48,6 @@ const useChannelMembers = (
 
         setLoading(true);
 
-        // Split UIDs into batches of 30 (Firestore `in` limit)
         const BATCH_SIZE = 30;
         const batches: string[][] = [];
         for (let i = 0; i < uids.length; i += BATCH_SIZE) {
@@ -78,7 +77,6 @@ const useChannelMembers = (
                     resolved++;
 
                     if (resolved >= batches.length) {
-                        // Sort alphabetically by display name
                         const sorted = Array.from(accumulated.values()).sort(
                             (a, b) => a.displayName.localeCompare(b.displayName)
                         );
