@@ -26,6 +26,7 @@ service cloud.firestore {
         "text",
         "textFileUrl",
         "author",
+        "replyTo",
         "mentioned",
         "edited",
         "deleted",
@@ -125,13 +126,27 @@ service cloud.firestore {
 
         allow create: if isSignedIn()
           && (isChannelMember(channelId) || isPublicChannel(channelId))
-          && request.resource.data.keys().hasOnly(["text", "textFileUrl", "author", "mentioned", "edited", "deleted", "attachments", "createdAt", "updatedAt"])
+          && request.resource.data.keys().hasOnly(["text", "textFileUrl", "author", "replyTo", "mentioned", "edited", "deleted", "attachments", "createdAt", "updatedAt"])
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 2000
           && (request.resource.data.text.size() >= 1
               || request.resource.data.keys().hasAny(['attachments']))
           && request.resource.data.author.uid == request.auth.uid
           && request.resource.data.author.keys().hasOnly(["uid", "displayName", "photoUrl"])
+          && (
+            !("replyTo" in request.resource.data)
+            || (
+              request.resource.data.replyTo.keys().hasOnly(["id", "text", "authorDisplayName", "deleted"])
+              && request.resource.data.replyTo.id is string
+              && request.resource.data.replyTo.id.size() >= 1
+              && request.resource.data.replyTo.text is string
+              && request.resource.data.replyTo.text.size() <= 2000
+              && request.resource.data.replyTo.authorDisplayName is string
+              && request.resource.data.replyTo.authorDisplayName.size() >= 1
+              && request.resource.data.replyTo.authorDisplayName.size() <= 32
+              && request.resource.data.replyTo.deleted in [true, false]
+            )
+          )
           && request.resource.data.edited == false
           && request.resource.data.deleted == false;
 
@@ -140,6 +155,7 @@ service cloud.firestore {
           && hasOnlyUpdatableMessageKeys(request.resource.data)
           && request.resource.data.author == resource.data.author
           && request.resource.data.mentioned == resource.data.mentioned
+          && request.resource.data.replyTo == resource.data.replyTo
           && request.resource.data.createdAt == resource.data.createdAt
           && (
             // 編集
