@@ -16,16 +16,16 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { ref as storageRef, getBlob } from "firebase/storage";
 import { MessageDocument } from "../../Types";
 import { storage } from "../../firebase";
+import ReactionPicker from "./ReactionPicker";
+import ReactionBar from "./ReactionBar";
+import useReactions from "../../hooks/useReactions";
+import { useAppSelector } from "../../app/hooks";
 
 const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
-import ReactionPicker from "./ReactionPicker";
-import ReactionBar from "./ReactionBar";
-import useReactions from "../../hooks/useReactions";
-import { useAppSelector } from "../../app/hooks";
 
 /**
  * Splits a text string into segments, wrapping @mentions in highlighted spans.
