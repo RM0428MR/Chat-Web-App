@@ -232,23 +232,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
     }, [doc.text, doc.textFileUrl, editLoading, editing, fetchTextContent, fullText]);
 
     if (doc.deleted) {
-        return (
-            <article className="message message--deleted">
-                <Avatar
-                    src={doc.author.photoUrl ?? undefined}
-                    alt={doc.author.displayName}
-                />
-                <div className="messageInfo">
-                    <h4>
-                        {doc.author.displayName}
-                        <time className="messageTimestamp" dateTime={isoTimestamp}>
-                            {formattedTimestamp}
-                        </time>
-                    </h4>
-                    <p className="messageDeleted">このメッセージは削除されました</p>
-                </div>
-            </article>
-        );
+        return null;
     }
 
     return (
