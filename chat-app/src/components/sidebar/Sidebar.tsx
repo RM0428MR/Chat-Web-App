@@ -4,8 +4,6 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import ChatIcon from "@mui/icons-material/Chat";
 import SidebarChannel from "./SidebarChannel";
-import MicIcon from "@mui/icons-material/Mic";
-import HeadphonesIcon from "@mui/icons-material/Headphones";
 import SettingsIcon from "@mui/icons-material/Settings";
 import { useNavigate } from "react-router-dom";
 import { auth } from "../../firebase";
@@ -133,12 +131,6 @@ const Sidebar = () => {
                                 type="button"
                             >
                                 {theme === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
-                            </button>
-                            <button className="sidebarIconButton" aria-label="マイク設定" type="button">
-                                <MicIcon />
-                            </button>
-                            <button className="sidebarIconButton" aria-label="ヘッドフォン設定" type="button">
-                                <HeadphonesIcon />
                             </button>
                             <button
                                 className="sidebarIconButton"
