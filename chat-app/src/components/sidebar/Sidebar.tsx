@@ -9,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { auth } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import useCollection from "../../hooks/useCollection";
+import useUnreadChannels from "../../hooks/useUnreadChannels";
 import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -20,6 +21,7 @@ const Sidebar = () => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const { documents: channels, loading, error } = useCollection("channels");
+    const unreadChannels = useUnreadChannels(channels);
     const [dmModalOpen, setDmModalOpen] = useState(false);
 
     const publicChannels = channels.filter((ch) => !ch.isDM);
@@ -75,7 +77,7 @@ const Sidebar = () => {
                                 <li className="sidebarStatus">チャンネルがありません</li>
                             )}
                             {publicChannels.map((channel) => (
-                                <SidebarChannel channel={channel} key={channel.id} />
+                                <SidebarChannel channel={channel} key={channel.id} hasUnread={unreadChannels.has(channel.id)} />
                             ))}
                         </ul>
 
@@ -100,7 +102,7 @@ const Sidebar = () => {
                                 <li className="sidebarStatus">DM はありません</li>
                             )}
                             {dmChannels.map((channel) => (
-                                <SidebarChannel channel={channel} key={channel.id} isDM />
+                                <SidebarChannel channel={channel} key={channel.id} isDM hasUnread={unreadChannels.has(channel.id)} />
                             ))}
                         </ul>
                     </div>
