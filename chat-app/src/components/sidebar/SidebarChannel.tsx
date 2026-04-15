@@ -10,20 +10,24 @@ import ChannelSettingsModal from "../modal/ChannelSettingsModal";
 type Props = {
     channel: ChannelDocument;
     isDM?: boolean;
+    label?: string;
+    hasUnread?: boolean;
 };
 
-const SidebarChannel = ({ channel, isDM = false }: Props) => {
+const SidebarChannel = ({ channel, isDM = false, label, hasUnread = false }: Props) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const currentChannelId = useAppSelector((state) => state.channel.channelId);
     const isActive = currentChannelId === channel.id;
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const displayName = isDM ? (label?.trim() || channel.channelName) : channel.channelName;
 
     const handleClick = () => {
         dispatch(
             setChannelInfo({
                 channelId: channel.id,
-                channelName: channel.channelName,
+                channelName: displayName,
+                isDM,
             })
         );
         navigate(`/channels/${channel.id}`);
@@ -32,7 +36,7 @@ const SidebarChannel = ({ channel, isDM = false }: Props) => {
     return (
         <li className="sidebarChannel">
             <button
-                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""}`}
+                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""} ${hasUnread ? "sidebarChannelButton--unread" : ""}`}
                 onClick={handleClick}
                 aria-current={isActive ? "page" : undefined}
                 type="button"
@@ -40,7 +44,8 @@ const SidebarChannel = ({ channel, isDM = false }: Props) => {
                 <span className="sidebarChannelHash" aria-hidden="true">
                     {isDM ? "@" : "#"}
                 </span>
-                {channel.channelName}
+                {displayName}
+                {hasUnread && <span className="sidebarChannelUnreadDot" aria-label="未読" />}
             </button>
             {!isDM && (
                 <button

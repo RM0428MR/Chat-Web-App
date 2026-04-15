@@ -14,6 +14,7 @@ import { login, logout } from "./features/userSlice";
 import { setChannelInfo } from "./features/channelSlice";
 import { ErrorBoundary } from "react-error-boundary";
 import { ErrorFallBack } from "./utils/ErrorFallBack";
+import { syncUserProfile } from "./utils/syncUserProfile";
 
 /** Firebase 未設定時に表示するセットアップガイド */
 const FirebaseSetupGuide = () => {
@@ -50,7 +51,7 @@ const ChannelPageWrapper = () => {
 
     useEffect(() => {
         if (channelId && channelId !== channels.channelId) {
-            dispatch(setChannelInfo({ channelId, channelName: "" }));
+            dispatch(setChannelInfo({ channelId, channelName: "", isDM: false }));
         }
     }, [channelId, channels.channelId, dispatch]);
 
@@ -94,6 +95,13 @@ function App() {
 
         const unsubscribe = auth.onAuthStateChanged((loginUser) => {
             if (loginUser) {
+                void syncUserProfile({
+                    uid: loginUser.uid,
+                    displayName: loginUser.displayName,
+                    photoUrl: loginUser.photoURL,
+                }).catch((err) => {
+                    console.error("ユーザープロフィールの同期に失敗:", err);
+                });
                 dispatch(
                     login({
                         uid: loginUser.uid,

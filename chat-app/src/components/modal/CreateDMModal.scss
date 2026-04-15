@@ -1,0 +1,62 @@
+.createDmField {
+  margin-bottom: var(--space-3);
+}
+
+.createDmList {
+  max-height: 18rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  margin-bottom: var(--space-3);
+  background-color: var(--color-surface-app);
+}
+
+.createDmCandidate {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-default);
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-text-primary);
+  text-align: left;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  &:hover {
+    background-color: var(--color-surface-channel-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+.createDmCandidate--selected {
+  border-color: var(--color-accent-primary);
+  background-color: var(--color-surface-search);
+}
+
+.createDmCandidateName {
+  font-weight: var(--font-weight-medium);
+}
+
+.createDmCandidateId {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.createDmHint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

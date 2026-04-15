@@ -1,28 +1,57 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./Sidebar.scss";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import ChatIcon from "@mui/icons-material/Chat";
 import SidebarChannel from "./SidebarChannel";
-import MicIcon from "@mui/icons-material/Mic";
-import HeadphonesIcon from "@mui/icons-material/Headphones";
 import SettingsIcon from "@mui/icons-material/Settings";
 import { useNavigate } from "react-router-dom";
 import { auth } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import useCollection from "../../hooks/useCollection";
+import { setChannelInfo } from "../../features/channelSlice";
+import useUnreadChannels from "../../hooks/useUnreadChannels";
 import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
 import CreateDMModal from "../modal/CreateDMModal";
+import { ChannelDocument, UserDocument } from "../../Types";
+
+export const getDirectMessagePeerId = (
+    channel: ChannelDocument,
+    currentUserId: string | null | undefined
+) => {
+    if (!currentUserId) return null;
+    return Object.keys(channel.members).find((memberId) => memberId !== currentUserId) ?? null;
+};
+
+export const buildDirectMessageLabel = (
+    channel: ChannelDocument,
+    currentUserId: string | null | undefined,
+    usersById: Map<string, UserDocument>
+) => {
+    const peerId = getDirectMessagePeerId(channel, currentUserId);
+    if (!peerId) return "DM";
+
+    const peer = usersById.get(peerId);
+    const displayName = peer?.displayName.trim() || peerId.slice(0, 8);
+    return displayName;
+};
 
 const Sidebar = () => {
     const user = useAppSelector((state) => state.user.user);
+    const currentChannel = useAppSelector((state) => state.channel);
     const theme = useAppSelector((state) => state.ui.theme);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const { documents: channels, loading, error } = useCollection("channels");
+    const { documents: users } = useCollection("users");
+    const unreadChannels = useUnreadChannels(channels);
     const [dmModalOpen, setDmModalOpen] = useState(false);
+    const usersById = useMemo(
+        () => new Map(users.map((candidate) => [candidate.id, candidate] as const)),
+        [users]
+    );
 
     const publicChannels = channels.filter((ch) => !ch.isDM);
     const dmChannels = channels.filter((ch) => ch.isDM);
@@ -30,6 +59,34 @@ const Sidebar = () => {
     const handleAddChannel = () => {
         dispatch(setCreateChannelModalOpen(true));
     };
+
+    useEffect(() => {
+        if (!currentChannel.channelId) return;
+
+        const selectedChannel = channels.find(
+            (channel) => channel.id === currentChannel.channelId
+        );
+        if (!selectedChannel) return;
+
+        const nextName = selectedChannel.isDM
+            ? buildDirectMessageLabel(selectedChannel, user?.uid, usersById)
+            : selectedChannel.channelName;
+
+        if (
+            currentChannel.channelName === nextName &&
+            currentChannel.isDM === selectedChannel.isDM
+        ) {
+            return;
+        }
+
+        dispatch(
+            setChannelInfo({
+                channelId: selectedChannel.id,
+                channelName: nextName,
+                isDM: selectedChannel.isDM,
+            })
+        );
+    }, [channels, currentChannel, dispatch, user?.uid, usersById]);
 
     return (
         <>
@@ -77,7 +134,7 @@ const Sidebar = () => {
                                 <li className="sidebarStatus">チャンネルがありません</li>
                             )}
                             {publicChannels.map((channel) => (
-                                <SidebarChannel channel={channel} key={channel.id} />
+                                <SidebarChannel channel={channel} key={channel.id} hasUnread={unreadChannels.has(channel.id)} />
                             ))}
                         </ul>
 
@@ -102,7 +159,13 @@ const Sidebar = () => {
                                 <li className="sidebarStatus">DM はありません</li>
                             )}
                             {dmChannels.map((channel) => (
-                                <SidebarChannel channel={channel} key={channel.id} isDM />
+                                <SidebarChannel
+                                    channel={channel}
+                                    key={channel.id}
+                                    isDM
+                                    label={buildDirectMessageLabel(channel, user?.uid, usersById)}
+                                    hasUnread={unreadChannels.has(channel.id)}
+                                />
                             ))}
                         </ul>
                     </div>
@@ -133,12 +196,6 @@ const Sidebar = () => {
                                 type="button"
                             >
                                 {theme === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
-                            </button>
-                            <button className="sidebarIconButton" aria-label="マイク設定" type="button">
-                                <MicIcon />
-                            </button>
-                            <button className="sidebarIconButton" aria-label="ヘッドフォン設定" type="button">
-                                <HeadphonesIcon />
                             </button>
                             <button
                                 className="sidebarIconButton"

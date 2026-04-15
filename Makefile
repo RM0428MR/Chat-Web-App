@@ -20,6 +20,13 @@ PNPM := pnpm
 # Firebase CLI: グローバルにあればそれを使い、無ければ npx でフォールバックする
 FIREBASE := $(shell command -v firebase 2>/dev/null || echo "npx --yes firebase-tools")
 
+# Google Cloud CLI / gsutil（Storage CORS 設定用）
+GCLOUD := $(shell command -v gcloud 2>/dev/null)
+GSUTIL := $(shell command -v gsutil 2>/dev/null)
+
+# chat-app/.env から Storage バケット名を読み取る（未設定時は空）
+STORAGE_BUCKET := $(shell sed -n 's/^VITE_FIREBASE_STORAGE_BUCKET=//p' $(APP_DIR)/.env 2>/dev/null | head -n 1)
+
 # 依存インストール完了を示すセンチネルファイル
 # このファイルが package.json / pnpm-lock.yaml より古いと自動で pnpm install が走る
 NODE_MODULES_STAMP := $(APP_DIR)/node_modules/.install-stamp
@@ -30,8 +37,8 @@ NODE_MODULES_STAMP := $(APP_DIR)/node_modules/.install-stamp
 .DEFAULT_GOAL := help
 
 # ファイルに対応しないターゲット一覧（make の挙動を安定させるため必須）
-.PHONY: help install reinstall dev test build preview deploy deploy-hosting \
-        deploy-rules firebase-login firebase-logout clean ci _ensure-deps
+.PHONY: help install reinstall dev dev-emulator emulator test build preview deploy deploy-hosting \
+        deploy-rules deploy-storage-cors show-storage-cors firebase-login firebase-logout clean ci _ensure-deps
 
 # ---- ヘルプ -----------------------------------------------------------------
 
@@ -78,6 +85,19 @@ dev: _ensure-deps $(NODE_MODULES_STAMP) ## 開発サーバーを起動します�
 	@echo "==> 開発サーバーを起動します"
 	cd $(APP_DIR) && $(PNPM) run dev
 
+emulator: ## Firebase Emulators を起動します（Auth/Firestore/Storage）
+	@echo "==> Firebase Emulators を起動します"
+	$(FIREBASE) emulators:start --only auth,firestore,storage
+
+dev-emulator: _ensure-deps $(NODE_MODULES_STAMP) ## Emulator + 開発サーバーを同時起動します
+	@echo "==> Firebase Emulators + 開発サーバーを起動します"
+	@echo "    Emulators UI: http://localhost:4000"
+	@echo "    アプリ:       http://localhost:3000"
+	@echo ""
+	@echo "    ※ ターミナルを2つ使ってください:"
+	@echo "    1) make emulator"
+	@echo "    2) VITE_USE_EMULATORS=true make dev"
+
 test: _ensure-deps $(NODE_MODULES_STAMP) ## テストを 1 回だけ実行します（CI モード・watch しない）
 	@echo "==> テストを実行します"
 	cd $(APP_DIR) && $(PNPM) run test:run
@@ -102,9 +122,39 @@ deploy-hosting: build ## ビルドしてから Hosting のみデプロイしま�
 	@echo "==> Firebase Hosting のみデプロイします"
 	$(FIREBASE) deploy --only hosting
 
-deploy-rules: ## Firestore のルールとインデックスのみをデプロイします
-	@echo "==> Firestore のルール / インデックスをデプロイします"
-	$(FIREBASE) deploy --only firestore
+deploy-rules: ## Firestore / Storage のルールをデプロイします
+	@echo "==> Firestore / Storage のルールをデプロイします"
+	$(FIREBASE) deploy --only firestore,storage
+
+deploy-storage-cors: ## Storage バケットに CORS 設定を適用します（gcloud または gsutil が必要）
+	@if [ -z "$(STORAGE_BUCKET)" ]; then \
+		echo "VITE_FIREBASE_STORAGE_BUCKET が chat-app/.env に見つかりません"; \
+		exit 1; \
+	fi
+	@if [ -n "$(GCLOUD)" ]; then \
+		echo "==> Storage CORS を gcloud で適用します: $(STORAGE_BUCKET)"; \
+		$(GCLOUD) storage buckets update gs://$(STORAGE_BUCKET) --cors-file=storage.cors.json; \
+	elif [ -n "$(GSUTIL)" ]; then \
+		echo "==> Storage CORS を gsutil で適用します: $(STORAGE_BUCKET)"; \
+		$(GSUTIL) cors set storage.cors.json gs://$(STORAGE_BUCKET); \
+	else \
+		echo "gcloud または gsutil が必要です"; \
+		exit 1; \
+	fi
+
+show-storage-cors: ## Storage バケットの CORS 設定を表示します（gcloud または gsutil が必要）
+	@if [ -z "$(STORAGE_BUCKET)" ]; then \
+		echo "VITE_FIREBASE_STORAGE_BUCKET が chat-app/.env に見つかりません"; \
+		exit 1; \
+	fi
+	@if [ -n "$(GCLOUD)" ]; then \
+		$(GCLOUD) storage buckets describe gs://$(STORAGE_BUCKET) --format="default(cors_config)"; \
+	elif [ -n "$(GSUTIL)" ]; then \
+		$(GSUTIL) cors get gs://$(STORAGE_BUCKET); \
+	else \
+		echo "gcloud または gsutil が必要です"; \
+		exit 1; \
+	fi
 
 # ---- Firebase 認証 ----------------------------------------------------------
 
