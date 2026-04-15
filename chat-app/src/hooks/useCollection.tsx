@@ -2,16 +2,29 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
-import { ChannelDocument } from "../Types";
+import { ChannelDocument, UserDocument } from "../Types";
 
-interface UseCollectionResult {
-    documents: ChannelDocument[];
+type CollectionName = "channels" | "users";
+
+type CollectionDocuments<TName extends CollectionName> = TName extends "channels"
+    ? ChannelDocument
+    : UserDocument;
+
+interface UseCollectionResult<TDocument> {
+    documents: TDocument[];
     loading: boolean;
     error: string | null;
 }
 
-const useCollection = (collectionName: string): UseCollectionResult => {
-    const [documents, setDocuments] = useState<ChannelDocument[]>([]);
+const sortByDisplayName = (a: UserDocument, b: UserDocument) =>
+    (a.displayName || a.id).localeCompare(b.displayName || b.id, "ja", {
+        sensitivity: "base",
+    });
+
+const useCollection = <TName extends CollectionName>(
+    collectionName: TName
+): UseCollectionResult<CollectionDocuments<TName>> => {
+    const [documents, setDocuments] = useState<CollectionDocuments<TName>[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const user = useAppSelector((state) => state.user.user);
@@ -26,49 +39,63 @@ const useCollection = (collectionName: string): UseCollectionResult => {
         setLoading(true);
         setError(null);
 
-        // メンバーシップフィルタ: 自分が members に含まれる or isPublic なチャネル
-        // Firestore Rules はフィルタではないため、認証済みユーザーに全件読み取りを許可し
-        // クライアント側でフィルタする (Spark プラン MAU 数十人規模では問題ない)
         const collectionRef = collection(db, collectionName);
-        // 旧データに orderBy 対象フィールドがない可能性があるため
-        // ソートなしで取得し、クライアント側でソートする
         const collectionQuery = query(collectionRef);
 
         const unsubscribe = onSnapshot(
             collectionQuery,
             (querySnapshot) => {
-                const results: ChannelDocument[] = [];
-                querySnapshot.docs.forEach((doc) => {
-                    const data = doc.data();
-                    const members = (data.members as Record<string, boolean>) ?? {};
-                    const isPublic = data.isPublic === true;
-                    const isMember = members[user.uid] === true;
+                if (collectionName === "channels") {
+                    const results: ChannelDocument[] = [];
 
-                    // メンバーまたは公開チャンネルのみ表示
-                    if (isMember || isPublic) {
-                        results.push({
-                            id: doc.id,
-                            channelName: String(data.channelName ?? ""),
-                            description: String(data.description ?? ""),
-                            createdBy: String(data.createdBy ?? ""),
-                            members,
-                            archived: data.archived === true,
-                            isPublic,
-                            isDM: data.isDM === true,
-                            createdAt: data.createdAt ?? null,
-                            lastMessageAt: data.lastMessageAt ?? null,
-                        });
-                    }
-                });
-                // lastMessageAt 降順 → createdAt 降順でソート (旧データも対応)
-                const sorted = results
-                    .filter((ch) => !ch.archived)
-                    .sort((a, b) => {
-                        const aTime = a.lastMessageAt?.toMillis() ?? a.createdAt?.toMillis() ?? 0;
-                        const bTime = b.lastMessageAt?.toMillis() ?? b.createdAt?.toMillis() ?? 0;
-                        return bTime - aTime;
+                    querySnapshot.docs.forEach((doc) => {
+                        const data = doc.data();
+                        const members = (data.members as Record<string, boolean>) ?? {};
+                        const isPublic = data.isPublic === true;
+                        const isMember = members[user.uid] === true;
+
+                        if (isMember || isPublic) {
+                            results.push({
+                                id: doc.id,
+                                channelName: String(data.channelName ?? ""),
+                                description: String(data.description ?? ""),
+                                createdBy: String(data.createdBy ?? ""),
+                                members,
+                                archived: data.archived === true,
+                                isPublic,
+                                isDM: data.isDM === true,
+                                createdAt: data.createdAt ?? null,
+                                lastMessageAt: data.lastMessageAt ?? null,
+                            });
+                        }
                     });
-                setDocuments(sorted);
+
+                    const sorted = results
+                        .filter((ch) => !ch.archived)
+                        .sort((a, b) => {
+                            const aTime = a.lastMessageAt?.toMillis() ?? a.createdAt?.toMillis() ?? 0;
+                            const bTime = b.lastMessageAt?.toMillis() ?? b.createdAt?.toMillis() ?? 0;
+                            return bTime - aTime;
+                        });
+
+                    setDocuments(sorted as CollectionDocuments<TName>[]);
+                    setLoading(false);
+                    return;
+                }
+
+                const results: UserDocument[] = querySnapshot.docs.map((doc) => {
+                    const data = doc.data();
+                    return {
+                        id: doc.id,
+                        displayName: String(data.displayName ?? ""),
+                        photoUrl: typeof data.photoUrl === "string" ? data.photoUrl : null,
+                        createdAt: data.createdAt ?? null,
+                        updatedAt: data.updatedAt ?? null,
+                    };
+                });
+
+                results.sort(sortByDisplayName);
+                setDocuments(results as CollectionDocuments<TName>[]);
                 setLoading(false);
             },
             (err) => {

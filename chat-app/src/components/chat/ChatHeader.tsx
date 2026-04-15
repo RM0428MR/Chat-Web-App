@@ -11,6 +11,7 @@ import usePinnedMessages from "../../hooks/usePinnedMessages";
 
 type Props = {
     channelName: string | null;
+    isDirectMessage: boolean;
     channelId: string | null;
     memberMap: Record<string, boolean> | undefined;
     searchQuery: string;
@@ -25,6 +26,7 @@ type Props = {
 
 const ChatHeader = ({
     channelName,
+    isDirectMessage,
     channelId,
     memberMap,
     searchQuery,
@@ -52,7 +54,7 @@ const ChatHeader = ({
                 </button>
                 <h3>
                     <span className="chatHeaderHash" aria-hidden="true">
-                        #
+                        {isDirectMessage ? "@" : "#"}
                     </span>
                     {channelName ?? "チャンネル未選択"}
                 </h3>
