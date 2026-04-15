@@ -6,10 +6,15 @@ const dispatchMock = vi.fn();
 
 vi.mock("../../app/hooks", () => ({
     useAppDispatch: () => dispatchMock,
+    useAppSelector: (selector: unknown) => null,
 }));
 
 vi.mock("../../features/uiSlice", () => ({
     toggleSidebar: () => ({ type: "ui/toggleSidebar" }),
+}));
+
+vi.mock("../../hooks/usePinnedMessages", () => ({
+    default: () => ({ pinnedMessages: [], loading: false }),
 }));
 
 describe("ChatHeader", () => {
@@ -17,8 +22,17 @@ describe("ChatHeader", () => {
         render(
             <ChatHeader
                 channelName="general"
+                isDirectMessage={false}
+                channelId="ch1"
+                memberMap={undefined}
                 searchQuery=""
                 onSearchChange={() => {}}
+                showPinnedMessages={false}
+                onTogglePinnedMessages={() => {}}
+                onUnpinMessage={() => {}}
+                onNavigateToMessage={() => {}}
+                showMemberList={false}
+                onToggleMemberList={() => {}}
             />
         );
 
