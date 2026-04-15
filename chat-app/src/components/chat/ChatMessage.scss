@@ -577,6 +577,14 @@
   }
 }
 
+.mention {
+  background-color: rgba(108, 92, 231, 0.2);
+  color: var(--color-accent-primary);
+  padding: 0 2px;
+  border-radius: 3px;
+  font-weight: var(--font-weight-medium);
+}
+
 @keyframes messageHighlight {
   0% {
     background-color: var(--color-accent-primary);

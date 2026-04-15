@@ -1,4 +1,4 @@
-import { memo, useState, useCallback } from "react";
+import { memo, useState, useCallback, useMemo, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
@@ -27,6 +27,35 @@ import ReactionBar from "./ReactionBar";
 import useReactions from "../../hooks/useReactions";
 import { useAppSelector } from "../../app/hooks";
 
+/**
+ * Splits a text string into segments, wrapping @mentions in highlighted spans.
+ * Matches @displayName patterns (word boundary after @, continues until whitespace).
+ */
+const highlightMentions = (text: string): ReactNode[] => {
+    const mentionRegex = /@(\S+)/g;
+    const parts: ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = mentionRegex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            parts.push(text.slice(lastIndex, match.index));
+        }
+        parts.push(
+            <span key={match.index} className="mention">
+                {match[0]}
+            </span>
+        );
+        lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < text.length) {
+        parts.push(text.slice(lastIndex));
+    }
+
+    return parts.length > 0 ? parts : [text];
+};
+
 type Props = {
     message: MessageDocument;
     isOwn: boolean;
@@ -47,6 +76,38 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
     const channelId = useAppSelector((state) => state.channel.channelId);
     const user = useAppSelector((state) => state.user.user);
     const { reactions, toggleReaction } = useReactions(channelId, doc.id);
+
+    const markdownComponents = useMemo(() => ({
+        // Open links in new tab
+        a: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { children?: ReactNode }) => (
+            <a {...props} target="_blank" rel="noopener noreferrer">
+                {children}
+            </a>
+        ),
+        // Highlight @mentions in text nodes
+        p: ({ children, ...props }: React.HTMLAttributes<HTMLParagraphElement> & { children?: ReactNode }) => (
+            <p {...props}>
+                {Array.isArray(children)
+                    ? children.map((child, i) =>
+                        typeof child === "string" ? <span key={i}>{highlightMentions(child)}</span> : child
+                    )
+                    : typeof children === "string"
+                        ? highlightMentions(children)
+                        : children}
+            </p>
+        ),
+        li: ({ children, ...props }: React.LiHTMLAttributes<HTMLLIElement> & { children?: ReactNode }) => (
+            <li {...props}>
+                {Array.isArray(children)
+                    ? children.map((child, i) =>
+                        typeof child === "string" ? <span key={i}>{highlightMentions(child)}</span> : child
+                    )
+                    : typeof children === "string"
+                        ? highlightMentions(children)
+                        : children}
+            </li>
+        ),
+    }), []);
 
     const formattedTimestamp = doc.createdAt
         ? doc.createdAt.toDate().toLocaleString("ja-JP")
@@ -254,18 +315,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                                     <div className="messageMarkdown messageMarkdown--compact">
                                         <ReactMarkdown
                                             remarkPlugins={[remarkGfm, remarkBreaks]}
-                                            components={{
-                                                // リンクを新しいタブで開く
-                                                a: ({ children, ...props }) => (
-                                                    <a
-                                                        {...props}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                    >
-                                                        {children}
-                                                    </a>
-                                                ),
-                                            }}
+                                            components={markdownComponents}
                                         >
                                             {textExpanded && fullText ? fullText : doc.text}
                                         </ReactMarkdown>
@@ -322,18 +372,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                             <div className="messageMarkdown">
                                 <ReactMarkdown
                                     remarkPlugins={[remarkGfm, remarkBreaks]}
-                                    components={{
-                                        // リンクを新しいタブで開く
-                                        a: ({ children, ...props }) => (
-                                            <a
-                                                {...props}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                            >
-                                                {children}
-                                            </a>
-                                        ),
-                                    }}
+                                    components={markdownComponents}
                                 >
                                     {doc.text}
                                 </ReactMarkdown>
