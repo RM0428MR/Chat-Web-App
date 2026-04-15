@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./Chat.scss";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
+import MentionAutocomplete, { MAX_SUGGESTIONS } from "./MentionAutocomplete";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
@@ -13,6 +14,8 @@ import useSubCollection from "../../hooks/useSubCollection";
 import useMessageSearch from "../../hooks/useMessageSearch";
 import useDraft from "../../hooks/useDraft";
 import useFileUpload, { FileWithPreview } from "../../hooks/useFileUpload";
+import useUsers from "../../hooks/useUsers";
+import { UserInfo } from "../../hooks/useUsers";
 import useTypingIndicator from "../../hooks/useTypingIndicator";
 import TypingIndicator from "./TypingIndicator";
 import useMarkAsRead from "../../hooks/useMarkAsRead";
@@ -59,8 +62,16 @@ const Chat = () => {
     const { query: searchQuery, setQuery: setSearchQuery, filteredMessages, isFiltering } = useMessageSearch(messages);
     const [inputText, setInputText] = useDraft(channelId);
     const { uploadFiles, uploading, progress, error: uploadError, validateFiles } = useFileUpload();
+    const { users } = useUsers();
     const { typingUsers, sendTyping, clearTyping } = useTypingIndicator(channelId);
     const markAsRead = useMarkAsRead();
+
+    // Mention autocomplete state
+    const [mentionQuery, setMentionQuery] = useState("");
+    const [mentionVisible, setMentionVisible] = useState(false);
+    const [mentionIndex, setMentionIndex] = useState(0);
+    const mentionStartRef = useRef<number | null>(null);
+    const mentionedUidsRef = useRef<Set<string>>(new Set());
 
     const displayMessages = searchQuery.trim() ? filteredMessages : messages;
     const canSend = Boolean(channelId && user && (inputText.trim() || pendingFiles.length > 0));
@@ -87,6 +98,8 @@ const Chat = () => {
     useEffect(() => {
         setSendError(null);
         setRetryPayload(null);
+        mentionedUidsRef.current.clear();
+        setMentionVisible(false);
         setShowMemberList(false);
     }, [channelId]);
 
@@ -256,7 +269,7 @@ const Chat = () => {
         [channelId, handleFilesSelected]
     );
 
-    const doSend = async (text: string, retriesLeft = MAX_RETRIES, attachments: { name: string; url: string; type: string; size: number }[] = []) => {
+    const doSend = async (text: string, retriesLeft = MAX_RETRIES, attachments: { name: string; url: string; type: string; size: number }[] = [], mentionedUids: string[] = []) => {
         if (!channelId || !user) return;
 
         const author = {
@@ -271,7 +284,7 @@ const Chat = () => {
             const messageData: Record<string, unknown> = {
                 text: displayText,
                 author,
-                mentioned: [],
+                mentioned: mentionedUids,
                 edited: false,
                 deleted: false,
                 createdAt: serverTimestamp(),
@@ -327,7 +340,10 @@ const Chat = () => {
             }
         }
 
-        await doSend(trimmedMessage || "", MAX_RETRIES, attachments);
+        const uids = Array.from(mentionedUidsRef.current);
+        mentionedUidsRef.current.clear();
+        setMentionVisible(false);
+        await doSend(trimmedMessage || "", MAX_RETRIES, attachments, uids);
     };
 
     const handleRetry = () => {
@@ -392,6 +408,69 @@ const Chat = () => {
 
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+    const detectMentionQuery = useCallback((textarea: HTMLTextAreaElement) => {
+        const cursorPos = textarea.selectionStart;
+        const textBefore = textarea.value.slice(0, cursorPos);
+
+        // Look backwards for @ that starts a mention
+        const lastAt = textBefore.lastIndexOf("@");
+        if (lastAt === -1) {
+            setMentionVisible(false);
+            return;
+        }
+
+        // @ must be at start or preceded by whitespace
+        if (lastAt > 0 && !/\s/.test(textBefore[lastAt - 1])) {
+            setMentionVisible(false);
+            return;
+        }
+
+        const partial = textBefore.slice(lastAt + 1);
+        // No spaces allowed in the mention query (means mention ended)
+        if (partial.includes(" ") || partial.includes("\n")) {
+            setMentionVisible(false);
+            return;
+        }
+
+        mentionStartRef.current = lastAt;
+        setMentionQuery(partial);
+        setMentionIndex(0);
+        setMentionVisible(true);
+    }, []);
+
+    const handleMentionSelect = useCallback((user: UserInfo) => {
+        const textarea = textareaRef.current;
+        if (!textarea || mentionStartRef.current === null) return;
+
+        const start = mentionStartRef.current;
+        const cursorPos = textarea.selectionStart;
+        const before = inputText.slice(0, start);
+        const after = inputText.slice(cursorPos);
+        const mention = `@${user.displayName} `;
+        const newText = before + mention + after;
+
+        setInputText(newText);
+        mentionedUidsRef.current.add(user.uid);
+        setMentionVisible(false);
+        mentionStartRef.current = null;
+
+        // Restore cursor position after React re-render
+        requestAnimationFrame(() => {
+            const newPos = start + mention.length;
+            textarea.selectionStart = newPos;
+            textarea.selectionEnd = newPos;
+            textarea.focus();
+        });
+    }, [inputText, setInputText]);
+
+    const getFilteredMentionUsers = useCallback(() => {
+        return users
+            .filter((u) =>
+                u.displayName.toLowerCase().includes(mentionQuery.toLowerCase())
+            )
+            .slice(0, MAX_SUGGESTIONS);
+    }, [users, mentionQuery]);
+
     const adjustTextareaHeight = useCallback(() => {
         const textarea = textareaRef.current;
         if (!textarea) return;
@@ -400,6 +479,32 @@ const Chat = () => {
     }, []);
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if (mentionVisible) {
+            const filtered = getFilteredMentionUsers();
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setMentionIndex((prev) => (prev + 1) % filtered.length);
+                return;
+            }
+            if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setMentionIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
+                return;
+            }
+            if (e.key === "Enter" || e.key === "Tab") {
+                if (filtered.length > 0) {
+                    e.preventDefault();
+                    handleMentionSelect(filtered[mentionIndex]);
+                    return;
+                }
+            }
+            if (e.key === "Escape") {
+                e.preventDefault();
+                setMentionVisible(false);
+                return;
+            }
+        }
+
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             const form = e.currentTarget.form;
@@ -588,7 +693,14 @@ const Chat = () => {
                 >
                     <AddCircleOutlineIcon />
                 </button>
-                <form onSubmit={sendMessage} aria-label="メッセージ送信">
+                <form onSubmit={sendMessage} aria-label="メッセージ送信" style={{ position: "relative" }}>
+                    <MentionAutocomplete
+                        users={users}
+                        queryText={mentionQuery}
+                        visible={mentionVisible}
+                        selectedIndex={mentionIndex}
+                        onSelect={handleMentionSelect}
+                    />
                     <label htmlFor="message-input" className="srOnly">
                         メッセージを入力
                     </label>
@@ -600,7 +712,11 @@ const Chat = () => {
                                 ? `#${channelName ?? "チャンネル"} にメッセージを送信`
                                 : "チャンネルを選択してください"
                         }
-                        onChange={(e) => { setInputText(e.target.value); sendTyping(); }}
+                        onChange={(e) => {
+                            setInputText(e.target.value);
+                            detectMentionQuery(e.target);
+                            sendTyping();
+                        }}
                         onKeyDown={handleKeyDown}
                         value={inputText}
                         disabled={!channelId || uploading}
