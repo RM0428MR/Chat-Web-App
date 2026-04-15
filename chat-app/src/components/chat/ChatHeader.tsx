@@ -1,9 +1,7 @@
 import "./ChatHeader.scss";
-import NotificationsIcon from "@mui/icons-material/Notifications";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import SearchIcon from "@mui/icons-material/Search";
-import HelpIcon from "@mui/icons-material/Help";
 import MenuIcon from "@mui/icons-material/Menu";
 import { useAppDispatch } from "../../app/hooks";
 import { toggleSidebar } from "../../features/uiSlice";
@@ -52,9 +50,6 @@ const ChatHeader = ({
             </div>
 
             <div className="chatHeaderRight">
-                <button className="chatHeaderIcon" aria-label="通知" type="button">
-                    <NotificationsIcon />
-                </button>
                 <div className="chatHeaderPinWrapper">
                     <button
                         className={`chatHeaderIcon${showPinnedMessages ? " chatHeaderIcon--active" : ""}`}
@@ -93,9 +88,6 @@ const ChatHeader = ({
                     />
                     <SearchIcon aria-hidden="true" />
                 </div>
-                <button className="chatHeaderIcon" aria-label="ヘルプ" type="button">
-                    <HelpIcon />
-                </button>
             </div>
         </header>
     );
