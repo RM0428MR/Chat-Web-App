@@ -8,11 +8,13 @@ describe("channelSlice", () => {
             setChannelInfo({
                 channelId: "channel-1",
                 channelName: "general",
+                isDM: false,
             })
         );
 
         expect(nextState.channelId).toBe("channel-1");
         expect(nextState.channelName).toBe("general");
+        expect(nextState.isDM).toBe(false);
     });
 
     it("keeps the default empty channel state", () => {
@@ -20,5 +22,6 @@ describe("channelSlice", () => {
 
         expect(nextState.channelId).toBeNull();
         expect(nextState.channelName).toBeNull();
+        expect(nextState.isDM).toBe(false);
     });
 });

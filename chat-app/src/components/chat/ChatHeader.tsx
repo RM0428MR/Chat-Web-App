@@ -10,11 +10,17 @@ import { toggleSidebar } from "../../features/uiSlice";
 
 type Props = {
     channelName: string | null;
+    isDirectMessage: boolean;
     searchQuery: string;
     onSearchChange: (query: string) => void;
 };
 
-const ChatHeader = ({ channelName, searchQuery, onSearchChange }: Props) => {
+const ChatHeader = ({
+    channelName,
+    isDirectMessage,
+    searchQuery,
+    onSearchChange,
+}: Props) => {
     const dispatch = useAppDispatch();
 
     return (
@@ -30,7 +36,7 @@ const ChatHeader = ({ channelName, searchQuery, onSearchChange }: Props) => {
                 </button>
                 <h3>
                     <span className="chatHeaderHash" aria-hidden="true">
-                        #
+                        {isDirectMessage ? "@" : "#"}
                     </span>
                     {channelName ?? "チャンネル未選択"}
                 </h3>

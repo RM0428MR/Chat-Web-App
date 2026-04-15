@@ -10,20 +10,23 @@ import ChannelSettingsModal from "../modal/ChannelSettingsModal";
 type Props = {
     channel: ChannelDocument;
     isDM?: boolean;
+    label?: string;
 };
 
-const SidebarChannel = ({ channel, isDM = false }: Props) => {
+const SidebarChannel = ({ channel, isDM = false, label }: Props) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const currentChannelId = useAppSelector((state) => state.channel.channelId);
     const isActive = currentChannelId === channel.id;
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const displayName = isDM ? (label?.trim() || channel.channelName) : channel.channelName;
 
     const handleClick = () => {
         dispatch(
             setChannelInfo({
                 channelId: channel.id,
-                channelName: channel.channelName,
+                channelName: displayName,
+                isDM,
             })
         );
         navigate(`/channels/${channel.id}`);
@@ -40,7 +43,7 @@ const SidebarChannel = ({ channel, isDM = false }: Props) => {
                 <span className="sidebarChannelHash" aria-hidden="true">
                     {isDM ? "@" : "#"}
                 </span>
-                {channel.channelName}
+                {displayName}
             </button>
             {!isDM && (
                 <button
