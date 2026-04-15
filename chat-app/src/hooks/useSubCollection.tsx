@@ -15,6 +15,7 @@ import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { Author, MessageDocument } from "../Types";
 
+const MAX_LOADED_MESSAGES = 300;
 const PAGE_SIZE = 30;
 
 /** createdAt が null のドキュメント用フォールバック */
