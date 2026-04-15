@@ -664,7 +664,6 @@ const Chat = () => {
                         visible={mentionVisible}
                         selectedIndex={mentionIndex}
                         onSelect={handleMentionSelect}
-                        onClose={() => setMentionVisible(false)}
                     />
                     <label htmlFor="message-input" className="srOnly">
                         メッセージを入力
