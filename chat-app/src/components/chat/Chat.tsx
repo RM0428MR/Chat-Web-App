@@ -24,6 +24,7 @@ const Chat = () => {
 
     const channelId = useAppSelector((state) => state.channel.channelId);
     const channelName = useAppSelector((state) => state.channel.channelName);
+    const isDirectMessage = useAppSelector((state) => state.channel.isDM);
     const user = useAppSelector((state) => state.user.user);
     const { subDocuments: messages, loading, error } = useSubCollection("channels", "messages");
     const { query: searchQuery, setQuery: setSearchQuery, filteredMessages, isFiltering } = useMessageSearch(messages);
@@ -74,6 +75,13 @@ const Chat = () => {
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             });
+            try {
+                await updateDoc(doc(db, "channels", channelId), {
+                    lastMessageAt: serverTimestamp(),
+                });
+            } catch (channelUpdateError) {
+                console.error("チャンネル更新時刻の更新に失敗:", channelUpdateError);
+            }
             setInputText("");
             setSendError(null);
             setRetryPayload(null);
@@ -152,6 +160,7 @@ const Chat = () => {
         <main className="chat">
             <ChatHeader
                 channelName={channelName}
+                isDirectMessage={isDirectMessage}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
             />
@@ -228,7 +237,7 @@ const Chat = () => {
                         type="text"
                         placeholder={
                             channelId
-                                ? `#${channelName ?? "チャンネル"} にメッセージを送信`
+                                ? `${isDirectMessage ? "@" : "#"}${channelName ?? "チャンネル"} にメッセージを送信`
                                 : "チャンネルを選択してください"
                         }
                         onChange={(e) => setInputText(e.target.value)}

@@ -7,6 +7,7 @@ import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { login } from "../../features/userSlice";
 import { setTheme, addToast } from "../../features/uiSlice";
 import type { ThemeMode } from "../../Types";
+import { syncUserProfile } from "../../utils/syncUserProfile";
 import "./SettingsPage.scss";
 
 const SettingsPage = () => {
@@ -26,6 +27,11 @@ const SettingsPage = () => {
         setSaving(true);
         try {
             await updateProfile(auth.currentUser, { displayName: trimmed });
+            await syncUserProfile({
+                uid: user!.uid,
+                displayName: trimmed,
+                photoUrl: user!.photo,
+            });
             dispatch(
                 login({
                     uid: user!.uid,

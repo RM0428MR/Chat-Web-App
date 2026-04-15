@@ -56,9 +56,25 @@ service cloud.firestore {
         && request.resource.data.isPublic in [true, false];
 
       allow update: if isSignedIn()
-        && resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && (
+          (
+            resource.data.createdBy == request.auth.uid
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.createdAt == resource.data.createdAt
+          )
+          ||
+          (
+            isChannelMember(channelId)
+            && request.resource.data.channelName == resource.data.channelName
+            && request.resource.data.description == resource.data.description
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.members == resource.data.members
+            && request.resource.data.archived == resource.data.archived
+            && request.resource.data.isPublic == resource.data.isPublic
+            && request.resource.data.isDM == resource.data.isDM
+            && request.resource.data.createdAt == resource.data.createdAt
+          )
+        );
 
       allow delete: if isSignedIn()
         && resource.data.createdBy == request.auth.uid;
