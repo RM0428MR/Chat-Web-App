@@ -28,6 +28,7 @@ export type Author = z.infer<typeof AuthorSchema>;
 export interface ChannelState {
     channelId: string | null;
     channelName: string | null;
+    isDM: boolean;
 }
 
 export interface ChannelDocument {
@@ -43,15 +44,36 @@ export interface ChannelDocument {
     lastMessageAt: Timestamp | null;
 }
 
+export interface UserDocument {
+    id: string;
+    displayName: string;
+    photoUrl: string | null;
+    createdAt: Timestamp | null;
+    updatedAt: Timestamp | null;
+}
+
+// --- Attachment ---
+
+export interface Attachment {
+    name: string;
+    url: string;
+    type: string;      // MIME type
+    size: number;       // bytes
+}
+
 // --- Message ---
 
 export interface MessageDocument {
     id: string;
     text: string;
+    textFileUrl?: string;
     author: Author;
     mentioned: string[];
     edited: boolean;
     deleted: boolean;
+    pinned: boolean;
+    pinnedAt: Timestamp | null;
+    attachments?: Attachment[];
     createdAt: Timestamp | null;
     updatedAt: Timestamp | null;
 }
