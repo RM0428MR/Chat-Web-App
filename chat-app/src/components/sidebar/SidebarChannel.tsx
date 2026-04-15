@@ -11,9 +11,10 @@ type Props = {
     channel: ChannelDocument;
     isDM?: boolean;
     label?: string;
+    hasUnread?: boolean;
 };
 
-const SidebarChannel = ({ channel, isDM = false, label }: Props) => {
+const SidebarChannel = ({ channel, isDM = false, label, hasUnread = false }: Props) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const currentChannelId = useAppSelector((state) => state.channel.channelId);
@@ -35,7 +36,7 @@ const SidebarChannel = ({ channel, isDM = false, label }: Props) => {
     return (
         <li className="sidebarChannel">
             <button
-                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""}`}
+                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""} ${hasUnread ? "sidebarChannelButton--unread" : ""}`}
                 onClick={handleClick}
                 aria-current={isActive ? "page" : undefined}
                 type="button"
@@ -44,6 +45,7 @@ const SidebarChannel = ({ channel, isDM = false, label }: Props) => {
                     {isDM ? "@" : "#"}
                 </span>
                 {displayName}
+                {hasUnread && <span className="sidebarChannelUnreadDot" aria-label="未読" />}
             </button>
             {!isDM && (
                 <button
