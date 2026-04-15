@@ -21,6 +21,30 @@ service cloud.firestore {
       return ch.isPublic == true;
     }
 
+    function hasOnlyUpdatableMessageKeys(data) {
+      return data.keys().hasOnly([
+        "text",
+        "textFileUrl",
+        "author",
+        "mentioned",
+        "edited",
+        "deleted",
+        "pinned",
+        "pinnedAt",
+        "attachments",
+        "createdAt",
+        "updatedAt"
+      ]);
+    }
+
+    function isValidPinnedState(data) {
+      return data.pinned in [true, false]
+        && (
+          (data.pinned == true && data.pinnedAt is timestamp)
+          || (data.pinned == false && data.pinnedAt == null)
+        );
+    }
+
     // ---------- users ----------
     match /users/{uid} {
       allow read: if isSignedIn();
@@ -79,6 +103,21 @@ service cloud.firestore {
       allow delete: if isSignedIn()
         && resource.data.createdBy == request.auth.uid;
 
+      // ---------- typing ----------
+      match /typing/{uid} {
+        allow read: if isSignedIn()
+          && (isChannelMember(channelId) || isPublicChannel(channelId));
+
+        allow create, update: if isSignedIn()
+          && (isChannelMember(channelId) || isPublicChannel(channelId))
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(["displayName", "timestamp"])
+          && request.resource.data.displayName is string;
+
+        allow delete: if isSignedIn()
+          && request.auth.uid == uid;
+      }
+
       // ---------- messages ----------
       match /messages/{messageId} {
         allow read: if isSignedIn()
@@ -86,10 +125,11 @@ service cloud.firestore {
 
         allow create: if isSignedIn()
           && (isChannelMember(channelId) || isPublicChannel(channelId))
-          && request.resource.data.keys().hasOnly(["text", "author", "mentioned", "edited", "deleted", "createdAt", "updatedAt"])
+          && request.resource.data.keys().hasOnly(["text", "textFileUrl", "author", "mentioned", "edited", "deleted", "attachments", "createdAt", "updatedAt"])
           && request.resource.data.text is string
-          && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 2000
+          && (request.resource.data.text.size() >= 1
+              || request.resource.data.keys().hasAny(['attachments']))
           && request.resource.data.author.uid == request.auth.uid
           && request.resource.data.author.keys().hasOnly(["uid", "displayName", "photoUrl"])
           && request.resource.data.edited == false
@@ -97,18 +137,33 @@ service cloud.firestore {
 
         allow update: if isSignedIn()
           && (isChannelMember(channelId) || isPublicChannel(channelId))
-          && resource.data.author.uid == request.auth.uid
+          && hasOnlyUpdatableMessageKeys(request.resource.data)
           && request.resource.data.author == resource.data.author
+          && request.resource.data.mentioned == resource.data.mentioned
           && request.resource.data.createdAt == resource.data.createdAt
           && (
             // 編集
-            (request.resource.data.edited == true
+            (resource.data.author.uid == request.auth.uid
+              && request.resource.data.edited == true
               && request.resource.data.deleted == false
+              && request.resource.data.pinned == resource.data.pinned
+              && request.resource.data.pinnedAt == resource.data.pinnedAt
               && request.resource.data.text.size() >= 1
               && request.resource.data.text.size() <= 2000)
             ||
             // 論理削除
-            (request.resource.data.deleted == true)
+            (resource.data.author.uid == request.auth.uid
+              && request.resource.data.text == resource.data.text
+              && request.resource.data.edited == resource.data.edited
+              && request.resource.data.deleted == true
+              && request.resource.data.pinned == resource.data.pinned
+              && request.resource.data.pinnedAt == resource.data.pinnedAt)
+            ||
+            // ピン留め / 解除
+            (request.resource.data.text == resource.data.text
+              && request.resource.data.edited == resource.data.edited
+              && request.resource.data.deleted == resource.data.deleted
+              && isValidPinnedState(request.resource.data))
           );
 
         allow delete: if false;
@@ -132,6 +187,11 @@ service cloud.firestore {
           allow update: if false;
         }
       }
+    }
+
+    // ---------- readState (未読管理) ----------
+    match /readState/{uid}/channels/{channelId} {
+      allow read, write: if isSelf(uid);
     }
 
     // ---------- metrics (観測性) ----------

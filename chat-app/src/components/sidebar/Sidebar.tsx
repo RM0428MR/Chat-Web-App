@@ -4,14 +4,13 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import ChatIcon from "@mui/icons-material/Chat";
 import SidebarChannel from "./SidebarChannel";
-import MicIcon from "@mui/icons-material/Mic";
-import HeadphonesIcon from "@mui/icons-material/Headphones";
 import SettingsIcon from "@mui/icons-material/Settings";
 import { useNavigate } from "react-router-dom";
 import { auth } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import useCollection from "../../hooks/useCollection";
 import { setChannelInfo } from "../../features/channelSlice";
+import useUnreadChannels from "../../hooks/useUnreadChannels";
 import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -47,6 +46,7 @@ const Sidebar = () => {
     const navigate = useNavigate();
     const { documents: channels, loading, error } = useCollection("channels");
     const { documents: users } = useCollection("users");
+    const unreadChannels = useUnreadChannels(channels);
     const [dmModalOpen, setDmModalOpen] = useState(false);
     const usersById = useMemo(
         () => new Map(users.map((candidate) => [candidate.id, candidate] as const)),
@@ -134,7 +134,7 @@ const Sidebar = () => {
                                 <li className="sidebarStatus">チャンネルがありません</li>
                             )}
                             {publicChannels.map((channel) => (
-                                <SidebarChannel channel={channel} key={channel.id} />
+                                <SidebarChannel channel={channel} key={channel.id} hasUnread={unreadChannels.has(channel.id)} />
                             ))}
                         </ul>
 
@@ -164,6 +164,7 @@ const Sidebar = () => {
                                     key={channel.id}
                                     isDM
                                     label={buildDirectMessageLabel(channel, user?.uid, usersById)}
+                                    hasUnread={unreadChannels.has(channel.id)}
                                 />
                             ))}
                         </ul>
@@ -195,12 +196,6 @@ const Sidebar = () => {
                                 type="button"
                             >
                                 {theme === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
-                            </button>
-                            <button className="sidebarIconButton" aria-label="マイク設定" type="button">
-                                <MicIcon />
-                            </button>
-                            <button className="sidebarIconButton" aria-label="ヘッドフォン設定" type="button">
-                                <HeadphonesIcon />
                             </button>
                             <button
                                 className="sidebarIconButton"
