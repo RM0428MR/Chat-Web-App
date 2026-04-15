@@ -34,10 +34,28 @@
       font-weight: var(--font-weight-medium);
     }
 
+    &--unread {
+      color: var(--color-text-primary);
+      font-weight: var(--font-weight-bold);
+
+      .sidebarChannelHash {
+        color: var(--color-text-primary);
+      }
+    }
+
     .sidebarChannelHash {
       font-size: 22px;
       padding-right: 10px;
       color: var(--color-text-muted);
+    }
+
+    .sidebarChannelUnreadDot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--color-accent-primary);
+      margin-left: auto;
+      flex-shrink: 0;
     }
   }
 
