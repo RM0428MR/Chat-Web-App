@@ -13,6 +13,8 @@ import useSubCollection from "../../hooks/useSubCollection";
 import useMessageSearch from "../../hooks/useMessageSearch";
 import useDraft from "../../hooks/useDraft";
 import useFileUpload, { FileWithPreview } from "../../hooks/useFileUpload";
+import useTypingIndicator from "../../hooks/useTypingIndicator";
+import TypingIndicator from "./TypingIndicator";
 import useMarkAsRead from "../../hooks/useMarkAsRead";
 import { addToast } from "../../features/uiSlice";
 
@@ -57,6 +59,7 @@ const Chat = () => {
     const { query: searchQuery, setQuery: setSearchQuery, filteredMessages, isFiltering } = useMessageSearch(messages);
     const [inputText, setInputText] = useDraft(channelId);
     const { uploadFiles, uploading, progress, error: uploadError, validateFiles } = useFileUpload();
+    const { typingUsers, sendTyping, clearTyping } = useTypingIndicator(channelId);
     const markAsRead = useMarkAsRead();
 
     const displayMessages = searchQuery.trim() ? filteredMessages : messages;
@@ -283,6 +286,7 @@ const Chat = () => {
             }
 
             await addDoc(collection(db, "channels", channelId, "messages"), messageData);
+            clearTyping();
             setInputText("");
             setSendError(null);
             setRetryPayload(null);
@@ -564,6 +568,8 @@ const Chat = () => {
                 </div>
             )}
 
+            <TypingIndicator typingUsers={typingUsers} />
+
             <div className="chatInput">
                 <input
                     ref={fileInputRef}
@@ -594,7 +600,7 @@ const Chat = () => {
                                 ? `#${channelName ?? "チャンネル"} にメッセージを送信`
                                 : "チャンネルを選択してください"
                         }
-                        onChange={(e) => setInputText(e.target.value)}
+                        onChange={(e) => { setInputText(e.target.value); sendTyping(); }}
                         onKeyDown={handleKeyDown}
                         value={inputText}
                         disabled={!channelId || uploading}
