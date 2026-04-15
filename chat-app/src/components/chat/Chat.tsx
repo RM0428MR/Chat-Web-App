@@ -74,7 +74,9 @@ const Chat = () => {
     const mentionStartRef = useRef<number | null>(null);
     const mentionedUidsRef = useRef<Set<string>>(new Set());
 
-    const displayMessages = searchQuery.trim() ? filteredMessages : messages;
+    const displayMessages = (searchQuery.trim() ? filteredMessages : messages).filter(
+        (message) => !message.deleted
+    );
     const canSend = Boolean(channelId && user && (inputText.trim() || pendingFiles.length > 0));
 
     const handleScroll = useCallback(() => {
