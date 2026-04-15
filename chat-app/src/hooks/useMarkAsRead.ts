@@ -1,30 +1,23 @@
 import { useCallback } from "react";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
+import { ChannelDocument } from "../Types";
+import { markChannelRead } from "./channelReadState";
 
-/**
- * Returns a function that marks a channel as read for the current user.
- *
- * Writes to `/readState/{uid}/channels/{channelId}` with `serverTimestamp()`.
- */
+type MarkAsReadTarget = Pick<ChannelDocument, "id" | "lastMessageAt"> | string | null | undefined;
+
 const useMarkAsRead = () => {
     const user = useAppSelector((state) => state.user.user);
 
-    const markAsRead = useCallback(
-        async (channelId: string | null) => {
-            if (!user || !channelId) return;
-            try {
-                const readStateRef = doc(db, "readState", user.uid, "channels", channelId);
-                await setDoc(readStateRef, { lastReadAt: serverTimestamp() });
-            } catch (err) {
-                console.error("既読状態の更新に失敗:", err);
+    return useCallback(
+        (target: MarkAsReadTarget) => {
+            if (!user || !target) {
+                return;
             }
+
+            markChannelRead(user.uid, target);
         },
         [user]
     );
-
-    return markAsRead;
 };
 
 export default useMarkAsRead;
