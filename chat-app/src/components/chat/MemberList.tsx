@@ -1,17 +1,89 @@
 import "./MemberList.scss";
+import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@mui/material";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import CloseIcon from "@mui/icons-material/Close";
+import { doc, setDoc } from "firebase/firestore";
 import useChannelMembers, { ChannelMember } from "../../hooks/useChannelMembers";
+import useUsers from "../../hooks/useUsers";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { db } from "../../firebase";
+import { addToast } from "../../features/uiSlice";
 
 type Props = {
     channelId: string | null;
     memberMap: Record<string, boolean> | undefined;
+    isPublic: boolean;
     onClose: () => void;
 };
 
-const MemberList = ({ channelId, memberMap, onClose }: Props) => {
+const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
+    const dispatch = useAppDispatch();
+    const currentUser = useAppSelector((state) => state.user.user);
     const { members, loading } = useChannelMembers(channelId, memberMap);
+    const { users, loading: usersLoading } = useUsers();
+    const [selectedUid, setSelectedUid] = useState("");
+    const [inviting, setInviting] = useState(false);
+    const [inviteError, setInviteError] = useState<string | null>(null);
+
+    const canInvite = Boolean(
+        channelId &&
+            currentUser &&
+            !isPublic &&
+            memberMap?.[currentUser.uid] === true
+    );
+    const availableUsers = useMemo(
+        () =>
+            users.filter((user) => {
+                if (user.uid === currentUser?.uid) return false;
+                return memberMap?.[user.uid] !== true;
+            }),
+        [currentUser?.uid, memberMap, users]
+    );
+
+    useEffect(() => {
+        if (availableUsers.length === 0) {
+            setSelectedUid("");
+            return;
+        }
+        if (!selectedUid || !availableUsers.some((user) => user.uid === selectedUid)) {
+            setSelectedUid(availableUsers[0].uid);
+        }
+    }, [availableUsers, selectedUid]);
+
+    const handleInvite = async (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+
+        if (!channelId || !selectedUid) return;
+
+        setInviting(true);
+        setInviteError(null);
+
+        try {
+            await setDoc(
+                doc(db, "channels", channelId),
+                {
+                    members: {
+                        [selectedUid]: true,
+                    },
+                },
+                { merge: true }
+            );
+
+            const invitedUser = users.find((user) => user.uid === selectedUid);
+            dispatch(
+                addToast({
+                    kind: "success",
+                    message: `${invitedUser?.displayName ?? selectedUid} を招待しました`,
+                })
+            );
+            setSelectedUid("");
+        } catch {
+            setInviteError("招待に失敗しました。もう一度お試しください。");
+        } finally {
+            setInviting(false);
+        }
+    };
 
     return (
         <aside className="memberList" aria-label="メンバー一覧">
@@ -51,6 +123,56 @@ const MemberList = ({ channelId, memberMap, onClose }: Props) => {
                         </span>
                     </div>
                 ))}
+
+                {canInvite && (
+                    <form
+                        onSubmit={handleInvite}
+                        style={{
+                            marginTop: "var(--space-4)",
+                            borderTop: "1px solid rgba(255,255,255,0.08)",
+                            paddingTop: "var(--space-4)",
+                        }}
+                    >
+                        <label
+                            htmlFor="invite-user"
+                            style={{ display: "block", marginBottom: "var(--space-2)" }}
+                        >
+                            ユーザーを招待
+                        </label>
+                        <select
+                            id="invite-user"
+                            value={selectedUid}
+                            onChange={(e) => setSelectedUid(e.target.value)}
+                            disabled={inviting || usersLoading || availableUsers.length === 0}
+                            style={{ width: "100%", marginBottom: "var(--space-2)" }}
+                        >
+                            {availableUsers.length === 0 ? (
+                                <option value="">招待できるユーザーがいません</option>
+                            ) : (
+                                availableUsers.map((user) => (
+                                    <option key={user.uid} value={user.uid}>
+                                        {user.displayName}
+                                    </option>
+                                ))
+                            )}
+                        </select>
+
+                        {inviteError && (
+                            <p className="memberListEmpty" role="alert">
+                                {inviteError}
+                            </p>
+                        )}
+
+                        <button
+                            type="submit"
+                            className="memberListClose"
+                            disabled={inviting || !selectedUid || availableUsers.length === 0}
+                            style={{ width: "100%" }}
+                        >
+                            {inviting ? "招待中..." : "招待"}
+                        </button>
+                    </form>
+                )}
             </div>
         </aside>
     );

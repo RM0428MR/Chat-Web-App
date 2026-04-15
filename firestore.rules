@@ -98,6 +98,40 @@ service cloud.firestore {
             && request.resource.data.isDM == resource.data.isDM
             && request.resource.data.createdAt == resource.data.createdAt
           )
+          ||
+          (
+            resource.data.isPublic == true
+            && resource.data.members[request.auth.uid] != true
+            && request.resource.data.channelName == resource.data.channelName
+            && request.resource.data.description == resource.data.description
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.members[request.auth.uid] == true
+            && request.resource.data.members.diff(resource.data.members).addedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.members.diff(resource.data.members).removedKeys().size() == 0
+            && request.resource.data.members.diff(resource.data.members).changedKeys().size() == 0
+            && request.resource.data.archived == resource.data.archived
+            && request.resource.data.isPublic == resource.data.isPublic
+            && request.resource.data.isDM == resource.data.isDM
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.lastMessageAt == resource.data.lastMessageAt
+          )
+          ||
+          (
+            isChannelMember(channelId)
+            && resource.data.isPublic == false
+            && request.resource.data.channelName == resource.data.channelName
+            && request.resource.data.description == resource.data.description
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.members[request.auth.uid] == true
+            && request.resource.data.members.diff(resource.data.members).addedKeys().size() == 1
+            && request.resource.data.members.diff(resource.data.members).removedKeys().size() == 0
+            && request.resource.data.members.diff(resource.data.members).changedKeys().size() == 0
+            && request.resource.data.archived == resource.data.archived
+            && request.resource.data.isPublic == resource.data.isPublic
+            && request.resource.data.isDM == resource.data.isDM
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.lastMessageAt == resource.data.lastMessageAt
+          )
         );
 
       allow delete: if isSignedIn()
