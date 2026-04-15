@@ -8,26 +8,35 @@ import MenuIcon from "@mui/icons-material/Menu";
 import { useAppDispatch } from "../../app/hooks";
 import { toggleSidebar } from "../../features/uiSlice";
 import PinnedMessages from "./PinnedMessages";
+import MemberList from "./MemberList";
 import usePinnedMessages from "../../hooks/usePinnedMessages";
 
 type Props = {
     channelName: string | null;
+    channelId: string | null;
+    memberMap: Record<string, boolean> | undefined;
     searchQuery: string;
     onSearchChange: (query: string) => void;
     showPinnedMessages: boolean;
     onTogglePinnedMessages: () => void;
     onUnpinMessage: (messageId: string) => void;
     onNavigateToMessage: (messageId: string) => void;
+    showMemberList: boolean;
+    onToggleMemberList: () => void;
 };
 
 const ChatHeader = ({
     channelName,
+    channelId,
+    memberMap,
     searchQuery,
     onSearchChange,
     showPinnedMessages,
     onTogglePinnedMessages,
     onUnpinMessage,
     onNavigateToMessage,
+    showMemberList,
+    onToggleMemberList,
 }: Props) => {
     const dispatch = useAppDispatch();
     const { pinnedMessages } = usePinnedMessages();
@@ -77,9 +86,28 @@ const ChatHeader = ({
                         />
                     )}
                 </div>
-                <button className="chatHeaderIcon" aria-label="メンバー一覧" type="button">
-                    <PeopleAltIcon />
-                </button>
+                <div className="chatHeaderMemberWrapper">
+                    <button
+                        className={`chatHeaderIcon${showMemberList ? " chatHeaderIcon--active" : ""}`}
+                        aria-label="メンバー一覧"
+                        type="button"
+                        onClick={onToggleMemberList}
+                    >
+                        <PeopleAltIcon />
+                        {memberMap && Object.keys(memberMap).length > 0 && (
+                            <span className="chatHeaderMemberBadge">
+                                {Object.values(memberMap).filter(Boolean).length}
+                            </span>
+                        )}
+                    </button>
+                    {showMemberList && (
+                        <MemberList
+                            channelId={channelId}
+                            memberMap={memberMap}
+                            onClose={onToggleMemberList}
+                        />
+                    )}
+                </div>
                 <div className="chatHeaderSearch">
                     <label htmlFor="header-search" className="srOnly">
                         メッセージを検索
