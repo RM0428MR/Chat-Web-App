@@ -13,6 +13,7 @@ import useSubCollection from "../../hooks/useSubCollection";
 import useMessageSearch from "../../hooks/useMessageSearch";
 import useDraft from "../../hooks/useDraft";
 import useFileUpload, { FileWithPreview } from "../../hooks/useFileUpload";
+import useMarkAsRead from "../../hooks/useMarkAsRead";
 import { addToast } from "../../features/uiSlice";
 
 const SCROLL_THRESHOLD = 100;
@@ -54,6 +55,7 @@ const Chat = () => {
     const { query: searchQuery, setQuery: setSearchQuery, filteredMessages, isFiltering } = useMessageSearch(messages);
     const [inputText, setInputText] = useDraft(channelId);
     const { uploadFiles, uploading, progress, error: uploadError, validateFiles } = useFileUpload();
+    const markAsRead = useMarkAsRead();
 
     const displayMessages = searchQuery.trim() ? filteredMessages : messages;
     const canSend = Boolean(channelId && user && (inputText.trim() || pendingFiles.length > 0));
@@ -81,6 +83,13 @@ const Chat = () => {
         setSendError(null);
         setRetryPayload(null);
     }, [channelId]);
+
+    // Mark channel as read when switching channels or when new messages arrive
+    useEffect(() => {
+        if (channelId) {
+            markAsRead(channelId);
+        }
+    }, [channelId, messages, markAsRead]);
 
     const uploadTextFile = async (text: string, channelId: string, uid: string): Promise<string> => {
         const timestamp = Date.now();
