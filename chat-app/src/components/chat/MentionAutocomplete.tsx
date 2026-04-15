@@ -9,12 +9,11 @@ type Props = {
     visible: boolean;
     selectedIndex: number;
     onSelect: (user: UserInfo) => void;
-    onClose: () => void;
 };
 
 const MAX_SUGGESTIONS = 5;
 
-const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, onSelect, onClose }: Props) => {
+const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, onSelect }: Props) => {
     const listRef = useRef<HTMLUListElement>(null);
 
     const filtered = users
