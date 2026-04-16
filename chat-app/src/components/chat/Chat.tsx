@@ -3,6 +3,7 @@ import "./Chat.scss";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
 import MentionAutocomplete, { MAX_SUGGESTIONS } from "./MentionAutocomplete";
+import { buildDeletedMessagePayload, buildEditedMessagePayload } from "./messagePayload";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
@@ -20,7 +21,7 @@ import useTypingIndicator from "../../hooks/useTypingIndicator";
 import TypingIndicator from "./TypingIndicator";
 import useMarkAsRead from "../../hooks/useMarkAsRead";
 import { addToast } from "../../features/uiSlice";
-import { MessageDocument } from "../../Types";
+import type { MessageDocument } from "../../Types";
 
 const SCROLL_THRESHOLD = 100;
 const MAX_RETRIES = 2;
@@ -86,7 +87,9 @@ const Chat = () => {
     const mentionStartRef = useRef<number | null>(null);
     const mentionedUidsRef = useRef<Set<string>>(new Set());
 
-    const displayMessages = searchQuery.trim() ? filteredMessages : messages;
+    const displayMessages = (searchQuery.trim() ? filteredMessages : messages).filter(
+        (message) => !message.deleted
+    );
     const canSend = Boolean(channelId && user && (inputText.trim() || pendingFiles.length > 0));
 
     const handleScroll = useCallback(() => {
@@ -308,6 +311,8 @@ const Chat = () => {
                 mentioned: mentionedUids,
                 edited: false,
                 deleted: false,
+                pinned: false,
+                pinnedAt: null,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             };
@@ -387,30 +392,30 @@ const Chat = () => {
         }
     };
 
-    const handleEditMessage = async (messageId: string, newText: string) => {
+    const handleEditMessage = async (message: MessageDocument, newText: string) => {
         if (!channelId || !user) return;
         try {
-            const msgRef = doc(db, "channels", channelId, "messages", messageId);
+            const msgRef = doc(db, "channels", channelId, "messages", message.id);
             const { text, textFileUrl } = await buildMessageTextData(newText);
-            await updateDoc(msgRef, {
-                text,
-                textFileUrl: textFileUrl ?? deleteField(),
-                edited: true,
-                updatedAt: serverTimestamp(),
-            });
+            await updateDoc(
+                msgRef,
+                buildEditedMessagePayload(
+                    message,
+                    { text, textFileUrl },
+                    serverTimestamp(),
+                    deleteField()
+                )
+            );
         } catch {
             dispatch(addToast({ kind: "error", message: "メッセージの編集に失敗しました" }));
         }
     };
 
-    const handleDeleteMessage = async (messageId: string) => {
+    const handleDeleteMessage = async (message: MessageDocument) => {
         if (!channelId) return;
         try {
-            const msgRef = doc(db, "channels", channelId, "messages", messageId);
-            await updateDoc(msgRef, {
-                deleted: true,
-                updatedAt: serverTimestamp(),
-            });
+            const msgRef = doc(db, "channels", channelId, "messages", message.id);
+            await updateDoc(msgRef, buildDeletedMessagePayload(message, serverTimestamp()));
         } catch {
             dispatch(addToast({ kind: "error", message: "メッセージの削除に失敗しました" }));
         }
