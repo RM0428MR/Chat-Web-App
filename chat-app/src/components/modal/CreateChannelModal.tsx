@@ -55,6 +55,7 @@ const CreateChannelModal = () => {
                 members: { [user.uid]: true },
                 archived: false,
                 isPublic,
+                isDM: false,
                 createdAt: serverTimestamp(),
                 lastMessageAt: serverTimestamp(),
             });

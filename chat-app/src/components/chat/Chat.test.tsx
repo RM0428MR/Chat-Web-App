@@ -6,8 +6,8 @@ import {
     getDoc,
     onSnapshot,
     serverTimestamp,
+    setDoc,
     updateDoc,
-    writeBatch,
 } from "firebase/firestore";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import Chat from "./Chat";
@@ -36,11 +36,7 @@ const mockState = {
     },
 };
 
-const batchMock = {
-    set: vi.fn(),
-    update: vi.fn(),
-    commit: vi.fn().mockResolvedValue(undefined),
-};
+const setDocMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
 vi.mock("../../app/hooks", () => ({
     useAppDispatch: () => dispatchMock,
@@ -135,9 +131,9 @@ vi.mock("firebase/firestore", () => ({
         return vi.fn();
     }),
     serverTimestamp: vi.fn(() => "server-timestamp"),
+    setDoc: setDocMock,
     updateDoc: vi.fn(),
     deleteField: vi.fn(() => "delete-field"),
-    writeBatch: vi.fn(() => batchMock),
 }));
 
 describe("Chat", () => {
@@ -145,8 +141,8 @@ describe("Chat", () => {
     const mockedCollection = vi.mocked(collection);
     const mockedDoc = vi.mocked(doc);
     const mockedOnSnapshot = vi.mocked(onSnapshot);
+    const mockedSetDoc = vi.mocked(setDoc);
     const mockedUpdateDoc = vi.mocked(updateDoc);
-    const mockedWriteBatch = vi.mocked(writeBatch);
 
     beforeEach(() => {
         vi.stubGlobal(
@@ -157,9 +153,7 @@ describe("Chat", () => {
                 unobserve: vi.fn(),
             }))
         );
-        batchMock.set.mockClear();
-        batchMock.update.mockClear();
-        batchMock.commit.mockClear();
+        setDocMock.mockClear();
         mockedUpdateDoc.mockResolvedValue(undefined as never);
         mockedGetDoc.mockResolvedValue({
             data: () => ({
@@ -182,10 +176,10 @@ describe("Chat", () => {
         await userEvent.click(screen.getByRole("button", { name: "送信" }));
 
         expect(mockedGetDoc).toHaveBeenCalledTimes(1);
-        expect(mockedWriteBatch).toHaveBeenCalledTimes(1);
-        expect(batchMock.set).toHaveBeenCalledTimes(2);
-        expect(batchMock.set).toHaveBeenNthCalledWith(
-            2,
+        // First setDoc: member join (merge), Second setDoc: message create
+        expect(mockedSetDoc).toHaveBeenCalledTimes(2);
+        expect(mockedSetDoc).toHaveBeenNthCalledWith(
+            1,
             expect.objectContaining({ kind: "doc" }),
             {
                 members: {
@@ -194,7 +188,6 @@ describe("Chat", () => {
             },
             { merge: true }
         );
-        expect(batchMock.commit).toHaveBeenCalledTimes(1);
         expect(mockedUpdateDoc).toHaveBeenCalledTimes(1);
         expect(setInputTextMock).toHaveBeenCalledWith("");
         expect(mockedCollection).toHaveBeenCalled();

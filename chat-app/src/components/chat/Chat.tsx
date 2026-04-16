@@ -15,7 +15,7 @@ import {
     updateDoc,
     deleteField,
     onSnapshot,
-    writeBatch,
+    setDoc,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../../firebase";
@@ -322,10 +322,10 @@ const Chat = () => {
                 messageData.attachments = attachments;
             }
 
-            const batch = writeBatch(db);
-            batch.set(messageRef, messageData);
+            // メンバー追加を先に確定させないと、メッセージ作成の
+            // セキュリティルール (isChannelMember) が通らない
             if (shouldJoinPublicChannel) {
-                batch.set(
+                await setDoc(
                     channelRef,
                     {
                         members: {
@@ -336,7 +336,7 @@ const Chat = () => {
                 );
             }
 
-            await batch.commit();
+            await setDoc(messageRef, messageData);
             clearTyping();
             try {
                 await updateDoc(channelRef, {
