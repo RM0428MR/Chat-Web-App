@@ -57,9 +57,10 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 32;
 
       allow update: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(["displayName", "photoUrl", "updatedAt"])
+        && request.resource.data.keys().hasOnly(["displayName", "photoUrl", "createdAt", "updatedAt"])
         && request.resource.data.displayName.size() >= 1
-        && request.resource.data.displayName.size() <= 32;
+        && request.resource.data.displayName.size() <= 32
+        && request.resource.data.createdAt == resource.data.createdAt;
 
       allow delete: if false;
     }
