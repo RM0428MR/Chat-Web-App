@@ -103,7 +103,7 @@ const Sidebar = () => {
                     <div className="sidebarTop">
                         <div className="sidebarTopBrand">
                             <div className="serverIcon">
-                                <img src="/chat.jpg" alt="Chat app logo" />
+                                <img src="/ChatAppIcon.png" alt="Chat app logo" />
                             </div>
                             <h3>{user?.displayName ?? "Chat"}</h3>
                         </div>
