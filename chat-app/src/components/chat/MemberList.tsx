@@ -125,18 +125,8 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
                 ))}
 
                 {canInvite && (
-                    <form
-                        onSubmit={handleInvite}
-                        style={{
-                            marginTop: "var(--space-4)",
-                            borderTop: "1px solid rgba(255,255,255,0.08)",
-                            paddingTop: "var(--space-4)",
-                        }}
-                    >
-                        <label
-                            htmlFor="invite-user"
-                            style={{ display: "block", marginBottom: "var(--space-2)" }}
-                        >
+                    <form onSubmit={handleInvite} className="memberListInvite">
+                        <label htmlFor="invite-user" className="memberListInviteLabel">
                             ユーザーを招待
                         </label>
                         <select
@@ -144,7 +134,7 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
                             value={selectedUid}
                             onChange={(e) => setSelectedUid(e.target.value)}
                             disabled={inviting || usersLoading || availableUsers.length === 0}
-                            style={{ width: "100%", marginBottom: "var(--space-2)" }}
+                            className="memberListInviteSelect"
                         >
                             {availableUsers.length === 0 ? (
                                 <option value="">招待できるユーザーがいません</option>
@@ -165,9 +155,8 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
 
                         <button
                             type="submit"
-                            className="memberListClose"
+                            className="memberListInviteButton"
                             disabled={inviting || !selectedUid || availableUsers.length === 0}
-                            style={{ width: "100%" }}
                         >
                             {inviting ? "招待中..." : "招待"}
                         </button>

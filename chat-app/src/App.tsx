@@ -16,6 +16,22 @@ import { ErrorBoundary } from "react-error-boundary";
 import { ErrorFallBack } from "./utils/ErrorFallBack";
 import { syncUserProfile } from "./utils/syncUserProfile";
 
+const ThemeSceneDecorations = () => {
+    return (
+        <div className="channelPageDecor" aria-hidden="true">
+            <div className="channelPageSpine">
+                {Array.from({ length: 8 }).map((_, index) => (
+                    <span className="channelPageRing" key={index} />
+                ))}
+            </div>
+            <div className="channelPageProps channelPageProps--right">
+                <span className="channelPageChalk channelPageChalk--white channelPageChalk--single" />
+                <span className="channelPagePencil" />
+            </div>
+        </div>
+    );
+};
+
 /** Firebase 未設定時に表示するセットアップガイド */
 const FirebaseSetupGuide = () => {
     const missing = getMissingFirebaseKeys();
@@ -57,6 +73,7 @@ const ChannelPageWrapper = () => {
 
     return (
         <div className="channelPage">
+            <ThemeSceneDecorations />
             <Sidebar />
             <Chat />
             <CreateChannelModal />
@@ -68,6 +85,7 @@ const ChannelPageWrapper = () => {
 const MainPage = () => {
     return (
         <div className="channelPage">
+            <ThemeSceneDecorations />
             <Sidebar />
             <Chat />
             <CreateChannelModal />
@@ -119,7 +137,12 @@ function App() {
     }, [dispatch]);
 
     useEffect(() => {
-        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute(
+            "data-theme",
+            theme === "dark" ? "chalkboard" : "notebook"
+        );
+        document.documentElement.style.colorScheme =
+            theme === "dark" ? "dark" : "light";
     }, [theme]);
 
     if (!isFirebaseConfigured()) {

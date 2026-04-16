@@ -1,6 +1,14 @@
+@import url("https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Yomogi&display=swap");
+
 * {
   margin: 0;
   box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
@@ -11,11 +19,17 @@ body {
   background-color: var(--color-surface-app);
   color: var(--color-text-primary);
   line-height: var(--line-height-base);
+  overflow: hidden;
 }
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New",
     monospace;
+}
+
+::selection {
+  background-color: var(--theme-marker-highlight);
+  color: var(--color-text-primary);
 }
 
 // スクリーンリーダー専用テキスト
