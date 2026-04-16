@@ -197,8 +197,8 @@ service cloud.firestore {
             (resource.data.author.uid == request.auth.uid
               && request.resource.data.edited == true
               && request.resource.data.deleted == false
-              && request.resource.data.pinned == resource.data.pinned
-              && request.resource.data.pinnedAt == resource.data.pinnedAt
+              && (!("pinned" in resource.data) || request.resource.data.pinned == resource.data.pinned)
+              && (!("pinnedAt" in resource.data) || request.resource.data.pinnedAt == resource.data.pinnedAt)
               && request.resource.data.text.size() >= 1
               && request.resource.data.text.size() <= 2000)
             ||
@@ -207,8 +207,8 @@ service cloud.firestore {
               && request.resource.data.text == resource.data.text
               && request.resource.data.edited == resource.data.edited
               && request.resource.data.deleted == true
-              && request.resource.data.pinned == resource.data.pinned
-              && request.resource.data.pinnedAt == resource.data.pinnedAt)
+              && (!("pinned" in resource.data) || request.resource.data.pinned == resource.data.pinned)
+              && (!("pinnedAt" in resource.data) || request.resource.data.pinnedAt == resource.data.pinnedAt))
             ||
             // ピン留め / 解除
             (request.resource.data.text == resource.data.text
