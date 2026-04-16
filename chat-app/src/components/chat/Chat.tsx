@@ -34,14 +34,25 @@ const formatFileSize = (bytes: number): string => {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
+const buildReplyPreview = (message: MessageDocument) => ({
+    id: message.id,
+    text: message.deleted ? "" : message.text,
+    authorDisplayName: message.author.displayName,
+    deleted: message.deleted,
+});
+
 const Chat = () => {
     const [sendError, setSendError] = useState<string | null>(null);
-    const [retryPayload, setRetryPayload] = useState<{ text: string } | null>(null);
+    const [retryPayload, setRetryPayload] = useState<{
+        text: string;
+        replyTo?: MessageDocument["replyTo"];
+    } | null>(null);
     const [showPinnedMessages, setShowPinnedMessages] = useState(false);
     const [showMemberList, setShowMemberList] = useState(false);
     const [memberMap, setMemberMap] = useState<Record<string, boolean> | undefined>(undefined);
     const [pendingFiles, setPendingFiles] = useState<FileWithPreview[]>([]);
     const [dragOver, setDragOver] = useState(false);
+    const [replyTarget, setReplyTarget] = useState<MessageDocument | null>(null);
     const messageEndRef = useRef<HTMLDivElement>(null);
     const chatMessageRef = useRef<HTMLDivElement>(null);
     const sentinelRef = useRef<HTMLDivElement>(null);
@@ -106,6 +117,7 @@ const Chat = () => {
         mentionedUidsRef.current.clear();
         setMentionVisible(false);
         setShowMemberList(false);
+        setReplyTarget(null);
     }, [channelId]);
 
     // Listen to channel document for member map
@@ -274,7 +286,13 @@ const Chat = () => {
         [channelId, handleFilesSelected]
     );
 
-    const doSend = async (text: string, retriesLeft = MAX_RETRIES, attachments: { name: string; url: string; type: string; size: number }[] = [], mentionedUids: string[] = []) => {
+    const doSend = async (
+        text: string,
+        replyTo: MessageDocument["replyTo"],
+        retriesLeft = MAX_RETRIES,
+        attachments: { name: string; url: string; type: string; size: number }[] = [],
+        mentionedUids: string[] = []
+    ) => {
         if (!channelId || !user) return;
 
         const author = {
@@ -289,6 +307,7 @@ const Chat = () => {
             const messageData: Record<string, unknown> = {
                 text: displayText,
                 author,
+                ...(replyTo ? { replyTo } : {}),
                 mentioned: mentionedUids,
                 edited: false,
                 deleted: false,
@@ -317,15 +336,16 @@ const Chat = () => {
             setInputText("");
             setSendError(null);
             setRetryPayload(null);
+            setReplyTarget(null);
         } catch (err) {
             console.error("メッセージ送信に失敗:", err);
             if (retriesLeft > 0) {
                 setSendError(`送信に失敗しました。リトライ中… (残り${retriesLeft}回)`);
                 await new Promise((r) => setTimeout(r, 1000));
-                return doSend(text, retriesLeft - 1);
+                return doSend(text, replyTo, retriesLeft - 1, attachments, mentionedUids);
             }
             setSendError("送信に失敗しました。「再送信」ボタンで再試行できます。");
-            setRetryPayload({ text });
+            setRetryPayload({ text, replyTo });
             dispatch(addToast({ kind: "error", message: "メッセージの送信に失敗しました" }));
         }
     };
@@ -357,12 +377,18 @@ const Chat = () => {
         const uids = Array.from(mentionedUidsRef.current);
         mentionedUidsRef.current.clear();
         setMentionVisible(false);
-        await doSend(trimmedMessage || "", MAX_RETRIES, attachments, uids);
+        await doSend(
+            trimmedMessage || "",
+            replyTarget ? buildReplyPreview(replyTarget) : undefined,
+            MAX_RETRIES,
+            attachments,
+            uids
+        );
     };
 
     const handleRetry = () => {
         if (retryPayload) {
-            doSend(retryPayload.text);
+            doSend(retryPayload.text, retryPayload.replyTo);
         }
     };
 
@@ -625,6 +651,7 @@ const Chat = () => {
                                 onEdit={handleEditMessage}
                                 onDelete={handleDeleteMessage}
                                 onPin={handlePinMessage}
+                                onReply={setReplyTarget}
                             />
                         ))}
                     </>
@@ -716,6 +743,28 @@ const Chat = () => {
                         selectedIndex={mentionIndex}
                         onSelect={handleMentionSelect}
                     />
+                    {replyTarget && (
+                        <div className="chatReplyPreview" aria-live="polite">
+                            <div className="chatReplyPreviewBody">
+                                <span className="chatReplyPreviewLabel">
+                                    {replyTarget.author.displayName} に返信
+                                </span>
+                                <p>
+                                    {replyTarget.deleted
+                                        ? "このメッセージは削除されました"
+                                        : replyTarget.text}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                className="chatReplyPreviewCancel"
+                                onClick={() => setReplyTarget(null)}
+                                aria-label="返信を取り消す"
+                            >
+                                キャンセル
+                            </button>
+                        </div>
+                    )}
                     <label htmlFor="message-input" className="srOnly">
                         メッセージを入力
                     </label>

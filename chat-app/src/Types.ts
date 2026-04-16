@@ -68,6 +68,12 @@ export interface MessageDocument {
     text: string;
     textFileUrl?: string;
     author: Author;
+    replyTo?: {
+        id: string;
+        text: string;
+        authorDisplayName: string;
+        deleted: boolean;
+    };
     mentioned: string[];
     edited: boolean;
     deleted: boolean;
