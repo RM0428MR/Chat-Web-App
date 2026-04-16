@@ -59,6 +59,7 @@ export interface Attachment {
     url: string;
     type: string;      // MIME type
     size: number;       // bytes
+    spoiler?: boolean;  // ネタバレ禁止モード
 }
 
 // --- Message ---
