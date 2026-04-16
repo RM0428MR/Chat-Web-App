@@ -14,6 +14,7 @@ type Props = {
     isDirectMessage: boolean;
     channelId: string | null;
     memberMap: Record<string, boolean> | undefined;
+    channelIsPublic: boolean;
     searchQuery: string;
     onSearchChange: (query: string) => void;
     showPinnedMessages: boolean;
@@ -29,6 +30,7 @@ const ChatHeader = ({
     isDirectMessage,
     channelId,
     memberMap,
+    channelIsPublic,
     searchQuery,
     onSearchChange,
     showPinnedMessages,
@@ -97,13 +99,14 @@ const ChatHeader = ({
                             </span>
                         )}
                     </button>
-                    {showMemberList && (
-                        <MemberList
-                            channelId={channelId}
-                            memberMap={memberMap}
-                            onClose={onToggleMemberList}
-                        />
-                    )}
+                        {showMemberList && (
+                            <MemberList
+                                channelId={channelId}
+                                memberMap={memberMap}
+                                isPublic={channelIsPublic}
+                                onClose={onToggleMemberList}
+                            />
+                        )}
                 </div>
                 <div className="chatHeaderSearch">
                     <label htmlFor="header-search" className="srOnly">

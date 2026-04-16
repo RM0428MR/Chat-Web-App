@@ -1,9 +1,20 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import userEvent from "@testing-library/user-event";
+import {
+    collection,
+    doc,
+    getDoc,
+    onSnapshot,
+    serverTimestamp,
+    setDoc,
+    updateDoc,
+} from "firebase/firestore";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import Chat from "./Chat";
 import type { MessageDocument } from "../../Types";
 
-const dispatch = vi.fn();
+const dispatchMock = vi.fn();
+const setInputTextMock = vi.fn();
 
 const mockState = {
     channel: {
@@ -19,12 +30,20 @@ const mockState = {
             displayName: "Test User",
         },
     },
+    ui: {
+        theme: "dark",
+        sidebarOpen: false,
+        toasts: [],
+        createChannelModalOpen: false,
+    },
 };
 
 let messages: MessageDocument[] = [];
 
+const setDocMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
 vi.mock("../../app/hooks", () => ({
-    useAppDispatch: () => dispatch,
+    useAppDispatch: () => dispatchMock,
     useAppSelector: (selector: (state: typeof mockState) => unknown) =>
         selector(mockState),
 }));
@@ -50,7 +69,7 @@ vi.mock("../../hooks/useMessageSearch", () => ({
 }));
 
 vi.mock("../../hooks/useDraft", () => ({
-    default: () => ["", vi.fn()],
+    default: () => ["hello public channel", setInputTextMock],
 }));
 
 vi.mock("../../hooks/useFileUpload", () => ({
@@ -100,13 +119,25 @@ vi.mock("../../firebase", () => ({
 }));
 
 vi.mock("firebase/firestore", () => ({
-    addDoc: vi.fn(),
-    collection: vi.fn(),
-    serverTimestamp: vi.fn(),
-    doc: vi.fn(),
+    collection: vi.fn((...args) => ({ kind: "collection", args })),
+    doc: vi.fn((...args) => ({ kind: "doc", args })),
+    getDoc: vi.fn(),
+    onSnapshot: vi.fn((_ref, next) => {
+        next?.({
+            data: () => ({
+                isPublic: true,
+                members: {
+                    "owner-1": true,
+                },
+            }),
+        });
+        return vi.fn();
+    }),
+    serverTimestamp: vi.fn(() => "server-timestamp"),
+    setDoc: setDocMock,
     updateDoc: vi.fn(),
-    deleteField: vi.fn(),
-    onSnapshot: vi.fn(() => vi.fn()),
+    deleteField: vi.fn(() => "delete-field"),
+    addDoc: vi.fn(),
 }));
 
 vi.mock("firebase/storage", () => ({
@@ -135,9 +166,15 @@ const createMessage = (overrides: Partial<MessageDocument>): MessageDocument =>
     }) as MessageDocument;
 
 describe("Chat", () => {
+    const mockedGetDoc = vi.mocked(getDoc);
+    const mockedCollection = vi.mocked(collection);
+    const mockedDoc = vi.mocked(doc);
+    const mockedOnSnapshot = vi.mocked(onSnapshot);
+    const mockedSetDoc = vi.mocked(setDoc);
+    const mockedUpdateDoc = vi.mocked(updateDoc);
+
     beforeEach(() => {
         messages = [];
-        dispatch.mockClear();
         vi.stubGlobal(
             "matchMedia",
             vi.fn().mockReturnValue({
@@ -155,6 +192,46 @@ describe("Chat", () => {
             }
         );
         Element.prototype.scrollIntoView = vi.fn();
+        setDocMock.mockClear();
+        mockedUpdateDoc.mockResolvedValue(undefined as never);
+        mockedGetDoc.mockResolvedValue({
+            data: () => ({
+                isPublic: true,
+                members: {
+                    "owner-1": true,
+                },
+            }),
+        } as never);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.clearAllMocks();
+    });
+
+    it("adds the current user to a public channel when posting for the first time", async () => {
+        render(<Chat />);
+
+        await userEvent.click(screen.getByRole("button", { name: "送信" }));
+
+        expect(mockedGetDoc).toHaveBeenCalledTimes(1);
+        // First setDoc: member join (merge), Second setDoc: message create
+        expect(mockedSetDoc).toHaveBeenCalledTimes(2);
+        expect(mockedSetDoc).toHaveBeenNthCalledWith(
+            1,
+            expect.objectContaining({ kind: "doc" }),
+            {
+                members: {
+                    "user-1": true,
+                },
+            },
+            { merge: true }
+        );
+        expect(mockedUpdateDoc).toHaveBeenCalledTimes(1);
+        expect(setInputTextMock).toHaveBeenCalledWith("");
+        expect(mockedCollection).toHaveBeenCalled();
+        expect(mockedDoc).toHaveBeenCalled();
+        expect(mockedOnSnapshot).toHaveBeenCalled();
     });
 
     it("keeps non-deleted messages visible while hiding deleted ones", () => {

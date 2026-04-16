@@ -25,6 +25,7 @@ describe("ChatHeader", () => {
                 isDirectMessage={false}
                 channelId="ch1"
                 memberMap={undefined}
+                channelIsPublic={true}
                 searchQuery=""
                 onSearchChange={() => {}}
                 showPinnedMessages={false}
