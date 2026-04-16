@@ -1,10 +1,22 @@
 .message {
   display: flex;
   align-items: flex-start;
-  padding: var(--space-3) var(--space-4);
+  gap: 14px;
+  padding: 10px var(--content-padding-x) 14px;
   color: var(--color-text-primary);
   transition: background-color var(--duration-fast) var(--easing-standard);
   position: relative;
+  margin-bottom: 4px;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--content-padding-x) + 58px);
+    right: var(--content-padding-x);
+    bottom: 0;
+    height: 1px;
+    pointer-events: none;
+  }
 
   &:hover {
     background-color: var(--color-surface-channel-hover);
@@ -14,10 +26,20 @@
     }
   }
 
+  .MuiAvatar-root {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--theme-avatar-ring);
+    box-shadow: var(--theme-inner-shadow);
+    flex-shrink: 0;
+  }
+
   .messageInfo {
-    padding: var(--space-1) var(--space-3);
+    padding: 2px 0 0;
     flex: 1;
     min-width: 0;
+    max-width: min(880px, 100%);
+    padding-right: clamp(48px, 10vw, 160px);
 
     h4 {
       font-size: var(--font-size-sm);
@@ -25,20 +47,24 @@
       display: flex;
       align-items: baseline;
       flex-wrap: wrap;
-      gap: var(--space-2);
+      gap: 10px;
+      text-shadow: var(--theme-title-text-shadow);
     }
 
     p {
-      margin-top: var(--space-1);
+      margin-top: 6px;
       word-break: break-word;
+      color: var(--color-text-secondary);
+      text-shadow: var(--theme-body-text-shadow);
     }
 
     .messageReply {
-      margin-top: var(--space-1);
+      margin-top: var(--space-2);
       padding: var(--space-2) var(--space-3);
       border-left: 3px solid var(--color-accent-primary);
       background-color: var(--color-surface-elevated);
-      border-radius: var(--radius-sm);
+      border-radius: 12px;
+      border: 1px solid var(--color-border-default);
 
       .messageReplyAuthor {
         display: block;
@@ -61,7 +87,7 @@
       margin-top: var(--space-2);
       background-color: var(--color-surface-elevated);
       border: 1px solid var(--color-border-default);
-      border-radius: var(--radius-lg);
+      border-radius: 16px;
       overflow: hidden;
       box-shadow: var(--shadow-elevated);
     }
@@ -200,13 +226,14 @@
     gap: var(--space-1);
     opacity: 0;
     position: absolute;
-    right: var(--space-4);
-    top: var(--space-2);
-    background-color: var(--color-surface-elevated);
-    border-radius: var(--radius-sm);
+    right: var(--content-padding-x);
+    top: 6px;
+    background-color: var(--theme-floating-bg);
+    border-radius: 999px;
     border: 1px solid var(--color-border-default);
-    padding: var(--space-1);
+    padding: 6px;
     transition: opacity var(--duration-fast) var(--easing-standard);
+    box-shadow: var(--shadow-elevated);
 
     .messageActionButton {
       background: none;
@@ -245,7 +272,7 @@
       padding: var(--space-2) var(--space-3);
       background-color: var(--color-surface-input);
       border: 1px solid var(--color-accent-primary);
-      border-radius: var(--radius-sm);
+      border-radius: 12px;
       color: var(--color-text-primary);
       font-size: var(--font-size-md);
       font-family: var(--font-family-base);
@@ -295,7 +322,9 @@
   .messageMarkdown {
     margin-top: var(--space-1);
     word-break: break-word;
-    line-height: 1.5;
+    line-height: 1.75;
+    color: var(--color-text-secondary);
+    text-shadow: var(--theme-body-text-shadow);
 
     &--compact {
       margin-top: 0;
@@ -318,7 +347,8 @@
     // コードブロック
     pre {
       background-color: var(--color-surface-elevated);
-      border-radius: var(--radius-sm);
+      border-radius: 14px;
+      border: 1px solid var(--color-border-default);
       padding: var(--space-3);
       overflow-x: auto;
       margin: var(--space-2) 0;
@@ -334,7 +364,7 @@
 
     // インラインコード
     code {
-      background-color: var(--color-surface-elevated);
+      background-color: var(--theme-inline-code-bg);
       border-radius: var(--radius-sm);
       padding: 0.15em 0.4em;
       font-size: 0.9em;
@@ -372,6 +402,8 @@
       margin: var(--space-2) 0;
       padding: var(--space-1) var(--space-3);
       color: var(--color-text-muted);
+      background: var(--color-surface-elevated);
+      border-radius: 0 10px 10px 0;
 
       p {
         margin: 0;
@@ -453,7 +485,7 @@
     .messageAttachmentImage {
       display: block;
       max-width: 320px;
-      border-radius: var(--radius-sm);
+      border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--color-border-default);
       background: none;
@@ -495,7 +527,7 @@
       padding: var(--space-2) var(--space-3);
       background-color: var(--color-surface-elevated);
       border: 1px solid var(--color-border-default);
-      border-radius: var(--radius-sm);
+      border-radius: 12px;
       color: var(--color-accent-primary);
       font-size: var(--font-size-sm);
 
@@ -526,6 +558,25 @@
   }
 }
 
+[data-theme="notebook"] .message::after {
+  background: rgba(120, 120, 120, 0.18);
+}
+
+[data-theme="chalkboard"] .message::after {
+  background: linear-gradient(90deg, rgba(241, 238, 230, 0.22), rgba(241, 238, 230, 0.08) 72%, rgba(241, 238, 230, 0));
+  filter: blur(0.2px);
+}
+
+[data-theme="chalkboard"] .message {
+  .messageMarkdown,
+  .messageTextFilePreview,
+  .messageReply p {
+    font-family: var(--font-family-handwritten);
+    letter-spacing: 0.03em;
+    line-height: 1.82;
+  }
+}
+
 .messageLightbox {
   position: fixed;
   inset: 0;
@@ -549,8 +600,10 @@
   width: 80vw;
   max-width: 800px;
   max-height: 80vh;
-  background-color: var(--color-surface-elevated, #1e1e1e);
-  border-radius: var(--radius-md);
+  background-color: var(--theme-floating-bg);
+  border-radius: 18px;
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-elevated);
   display: flex;
   flex-direction: column;
   cursor: default;
@@ -602,17 +655,17 @@
 }
 
 .mention {
-  background-color: rgba(108, 92, 231, 0.2);
+  background-color: var(--theme-overlay-accent);
   color: var(--color-accent-primary);
-  padding: 0 2px;
-  border-radius: 3px;
+  padding: 0 4px;
+  border-radius: 6px;
   font-weight: var(--font-weight-medium);
 }
 
 @keyframes messageHighlight {
   0% {
-    background-color: var(--color-accent-primary);
-    opacity: 0.3;
+    background-color: var(--theme-marker-highlight);
+    opacity: 0.65;
   }
   100% {
     background-color: transparent;

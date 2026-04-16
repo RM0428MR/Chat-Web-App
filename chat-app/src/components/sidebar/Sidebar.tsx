@@ -43,6 +43,7 @@ const Sidebar = () => {
     const user = useAppSelector((state) => state.user.user);
     const currentChannel = useAppSelector((state) => state.channel);
     const theme = useAppSelector((state) => state.ui.theme);
+    const sidebarOpen = useAppSelector((state) => state.ui.sidebarOpen);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const { documents: channels, loading, error } = useCollection("channels");
@@ -94,16 +95,18 @@ const Sidebar = () => {
 
     return (
         <>
-            <nav className="sidebar" aria-label="チャンネル一覧">
-                <div className="sidebarLeft" aria-hidden="true">
-                    <div className="serverIcon">
-                        <img src="/chat.jpg" alt="Chat app logo" />
-                    </div>
-                </div>
-
+            <nav
+                className={`sidebar${sidebarOpen ? " sidebar--open" : ""}`}
+                aria-label="チャンネル一覧"
+            >
                 <div className="sidebarRight">
                     <div className="sidebarTop">
-                        <h3>{user?.displayName ?? "Chat"}</h3>
+                        <div className="sidebarTopBrand">
+                            <div className="serverIcon">
+                                <img src="/chat.jpg" alt="Chat app logo" />
+                            </div>
+                            <h3>{user?.displayName ?? "Chat"}</h3>
+                        </div>
                         <ExpandMoreIcon aria-hidden="true" />
                     </div>
 
@@ -207,7 +210,11 @@ const Sidebar = () => {
                             <button
                                 className="sidebarIconButton"
                                 onClick={() => dispatch(toggleTheme())}
-                                aria-label={theme === "dark" ? "ライトモードに切替" : "ダークモードに切替"}
+                                aria-label={
+                                    theme === "dark"
+                                        ? "ノートテーマに切替"
+                                        : "黒板テーマに切替"
+                                }
                                 type="button"
                             >
                                 {theme === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
