@@ -11,10 +11,17 @@ type Props = {
     channel: ChannelDocument;
     isDM?: boolean;
     label?: string;
-    hasUnread?: boolean;
+    isUnread?: boolean;
+    onBeforeNavigate?: () => void;
 };
 
-const SidebarChannel = ({ channel, isDM = false, label, hasUnread = false }: Props) => {
+const SidebarChannel = ({
+    channel,
+    isDM = false,
+    label,
+    isUnread = false,
+    onBeforeNavigate,
+}: Props) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const currentChannelId = useAppSelector((state) => state.channel.channelId);
@@ -23,6 +30,7 @@ const SidebarChannel = ({ channel, isDM = false, label, hasUnread = false }: Pro
     const displayName = isDM ? (label?.trim() || channel.channelName) : channel.channelName;
 
     const handleClick = () => {
+        onBeforeNavigate?.();
         dispatch(
             setChannelInfo({
                 channelId: channel.id,
@@ -36,7 +44,7 @@ const SidebarChannel = ({ channel, isDM = false, label, hasUnread = false }: Pro
     return (
         <li className="sidebarChannel">
             <button
-                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""} ${hasUnread ? "sidebarChannelButton--unread" : ""}`}
+                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""} ${isUnread ? "sidebarChannelButton--unread" : ""}`}
                 onClick={handleClick}
                 aria-current={isActive ? "page" : undefined}
                 type="button"
@@ -44,8 +52,13 @@ const SidebarChannel = ({ channel, isDM = false, label, hasUnread = false }: Pro
                 <span className="sidebarChannelHash" aria-hidden="true">
                     {isDM ? "@" : "#"}
                 </span>
-                {displayName}
-                {hasUnread && <span className="sidebarChannelUnreadDot" aria-label="未読" />}
+                <span className="sidebarChannelLabel">{displayName}</span>
+                {isUnread && !isActive && (
+                    <>
+                        <span className="sidebarChannelUnreadDot" aria-hidden="true" />
+                        <span className="srOnly">未読</span>
+                    </>
+                )}
             </button>
             {!isDM && (
                 <button

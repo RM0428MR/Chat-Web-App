@@ -95,7 +95,7 @@ describe("MemberList", () => {
         );
 
         await userEvent.selectOptions(
-            screen.getByLabelText("招待するユーザー"),
+            screen.getByLabelText("ユーザーを招待"),
             "user-2"
         );
         await userEvent.click(screen.getByRole("button", { name: "招待" }));

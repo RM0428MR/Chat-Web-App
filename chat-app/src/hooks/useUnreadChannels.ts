@@ -1,64 +1,35 @@
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, Timestamp } from "firebase/firestore";
-import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { ChannelDocument } from "../Types";
+import { READ_STATE_CHANGED_EVENT, getUnreadChannelIds, loadReadState } from "./channelReadState";
 
-/**
- * Returns a Set of channel IDs that have unread messages.
- *
- * Compares each channel's `lastMessageAt` with the user's
- * `lastReadAt` stored in `/readState/{uid}/channels/{channelId}`.
- */
-const useUnreadChannels = (channels: ChannelDocument[]): Set<string> => {
+const useUnreadChannels = (channels: ChannelDocument[], activeChannelId: string | null) => {
     const user = useAppSelector((state) => state.user.user);
-    const currentChannelId = useAppSelector((state) => state.channel.channelId);
-    const [readTimestamps, setReadTimestamps] = useState<Map<string, Timestamp>>(new Map());
+    const [unreadChannelIds, setUnreadChannelIds] = useState<Set<string>>(() => new Set());
 
-    // Subscribe to readState subcollection
     useEffect(() => {
         if (!user) {
-            setReadTimestamps(new Map());
+            setUnreadChannelIds(new Set());
             return;
         }
 
-        const readStateRef = collection(db, "readState", user.uid, "channels");
-        const unsubscribe = onSnapshot(
-            readStateRef,
-            (snapshot) => {
-                const map = new Map<string, Timestamp>();
-                snapshot.docs.forEach((doc) => {
-                    const data = doc.data();
-                    if (data.lastReadAt) {
-                        map.set(doc.id, data.lastReadAt as Timestamp);
-                    }
-                });
-                setReadTimestamps(map);
-            },
-            (err) => {
-                console.error("readState の取得に失敗:", err);
-            }
-        );
+        const refresh = () => {
+            const readState = loadReadState(user.uid);
+            setUnreadChannelIds(getUnreadChannelIds(channels, readState, activeChannelId));
+        };
 
-        return unsubscribe;
-    }, [user]);
+        refresh();
 
-    // Compute unread set
-    const unreadChannels = new Set<string>();
-    for (const channel of channels) {
-        // The currently active channel is never shown as unread
-        if (channel.id === currentChannelId) continue;
+        window.addEventListener(READ_STATE_CHANGED_EVENT, refresh);
+        window.addEventListener("storage", refresh);
 
-        const lastMessage = channel.lastMessageAt;
-        if (!lastMessage) continue;
+        return () => {
+            window.removeEventListener(READ_STATE_CHANGED_EVENT, refresh);
+            window.removeEventListener("storage", refresh);
+        };
+    }, [channels, activeChannelId, user]);
 
-        const lastRead = readTimestamps.get(channel.id);
-        if (!lastRead || lastMessage.toMillis() > lastRead.toMillis()) {
-            unreadChannels.add(channel.id);
-        }
-    }
-
-    return unreadChannels;
+    return unreadChannelIds;
 };
 
 export default useUnreadChannels;

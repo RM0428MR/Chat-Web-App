@@ -11,9 +11,11 @@ import {
 } from "firebase/firestore";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import Chat from "./Chat";
+import type { MessageDocument } from "../../Types";
 
 const dispatchMock = vi.fn();
 const setInputTextMock = vi.fn();
+
 const mockState = {
     channel: {
         channelId: "channel-1",
@@ -36,6 +38,8 @@ const mockState = {
     },
 };
 
+let messages: MessageDocument[] = [];
+
 const setDocMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
 vi.mock("../../app/hooks", () => ({
@@ -46,7 +50,7 @@ vi.mock("../../app/hooks", () => ({
 
 vi.mock("../../hooks/useSubCollection", () => ({
     default: () => ({
-        subDocuments: [],
+        subDocuments: messages,
         loading: false,
         error: null,
         loadMore: vi.fn(),
@@ -56,10 +60,10 @@ vi.mock("../../hooks/useSubCollection", () => ({
 }));
 
 vi.mock("../../hooks/useMessageSearch", () => ({
-    default: (messages: unknown[]) => ({
+    default: (items: MessageDocument[]) => ({
         query: "",
         setQuery: vi.fn(),
-        filteredMessages: messages,
+        filteredMessages: items.filter((message) => !message.deleted),
         isFiltering: false,
     }),
 }));
@@ -72,17 +76,14 @@ vi.mock("../../hooks/useFileUpload", () => ({
     default: () => ({
         uploadFiles: vi.fn(),
         uploading: false,
-        progress: 0,
+        progress: {},
         error: null,
         validateFiles: () => ({ valid: [], errors: [] }),
     }),
 }));
 
 vi.mock("../../hooks/useUsers", () => ({
-    default: () => ({
-        users: [],
-        loading: false,
-    }),
+    default: () => ({ users: [] }),
 }));
 
 vi.mock("../../hooks/useTypingIndicator", () => ({
@@ -101,13 +102,15 @@ vi.mock("./ChatHeader", () => ({
     default: () => <div data-testid="chat-header" />,
 }));
 
-vi.mock("./ChatMessage", () => ({
-    default: () => <div data-testid="chat-message" />,
+vi.mock("./MentionAutocomplete", () => ({
+    default: () => null,
+    MAX_SUGGESTIONS: 5,
 }));
 
-vi.mock("./MentionAutocomplete", () => ({
-    MAX_SUGGESTIONS: 5,
-    default: () => null,
+vi.mock("./ChatMessage", () => ({
+    default: ({ message }: { message: MessageDocument }) => (
+        <article data-testid="chat-message">{message.text}</article>
+    ),
 }));
 
 vi.mock("../../firebase", () => ({
@@ -134,7 +137,33 @@ vi.mock("firebase/firestore", () => ({
     setDoc: setDocMock,
     updateDoc: vi.fn(),
     deleteField: vi.fn(() => "delete-field"),
+    addDoc: vi.fn(),
 }));
+
+vi.mock("firebase/storage", () => ({
+    ref: vi.fn(),
+    uploadBytes: vi.fn(),
+    getDownloadURL: vi.fn(),
+}));
+
+const createMessage = (overrides: Partial<MessageDocument>): MessageDocument =>
+    ({
+        id: "message-1",
+        text: "Hello",
+        author: {
+            uid: "user-1",
+            displayName: "Test User",
+            photoUrl: null,
+        },
+        mentioned: [],
+        edited: false,
+        deleted: false,
+        pinned: false,
+        pinnedAt: null,
+        createdAt: null,
+        updatedAt: null,
+        ...overrides,
+    }) as MessageDocument;
 
 describe("Chat", () => {
     const mockedGetDoc = vi.mocked(getDoc);
@@ -145,14 +174,24 @@ describe("Chat", () => {
     const mockedUpdateDoc = vi.mocked(updateDoc);
 
     beforeEach(() => {
+        messages = [];
+        vi.stubGlobal(
+            "matchMedia",
+            vi.fn().mockReturnValue({
+                matches: false,
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            })
+        );
         vi.stubGlobal(
             "IntersectionObserver",
-            vi.fn(() => ({
-                observe: vi.fn(),
-                disconnect: vi.fn(),
-                unobserve: vi.fn(),
-            }))
+            class {
+                observe = vi.fn();
+                disconnect = vi.fn();
+                unobserve = vi.fn();
+            }
         );
+        Element.prototype.scrollIntoView = vi.fn();
         setDocMock.mockClear();
         mockedUpdateDoc.mockResolvedValue(undefined as never);
         mockedGetDoc.mockResolvedValue({
@@ -193,5 +232,40 @@ describe("Chat", () => {
         expect(mockedCollection).toHaveBeenCalled();
         expect(mockedDoc).toHaveBeenCalled();
         expect(mockedOnSnapshot).toHaveBeenCalled();
+    });
+
+    it("keeps non-deleted messages visible while hiding deleted ones", () => {
+        messages = [
+            createMessage({ id: "visible", text: "Visible message" }),
+            createMessage({
+                id: "deleted",
+                text: "Deleted message",
+                deleted: true,
+            }),
+        ];
+
+        render(<Chat />);
+
+        expect(screen.getByText("Visible message")).toBeInTheDocument();
+        expect(
+            screen.queryByText("Deleted message")
+        ).not.toBeInTheDocument();
+    });
+
+    it("shows the empty state when only deleted messages remain", () => {
+        messages = [
+            createMessage({
+                id: "deleted",
+                text: "Deleted message",
+                deleted: true,
+            }),
+        ];
+
+        render(<Chat />);
+
+        expect(
+            screen.getByText("まだメッセージがありません。最初のメッセージを送信しましょう！")
+        ).toBeInTheDocument();
+        expect(screen.queryByTestId("chat-message")).not.toBeInTheDocument();
     });
 });
