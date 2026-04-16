@@ -189,7 +189,7 @@ service cloud.firestore {
           && hasOnlyUpdatableMessageKeys(request.resource.data)
           && request.resource.data.author == resource.data.author
           && request.resource.data.mentioned == resource.data.mentioned
-          && request.resource.data.replyTo == resource.data.replyTo
+          && (!("replyTo" in resource.data) || request.resource.data.replyTo == resource.data.replyTo)
           && request.resource.data.createdAt == resource.data.createdAt
           && (
             // 編集
