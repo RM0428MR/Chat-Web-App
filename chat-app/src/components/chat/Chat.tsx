@@ -290,6 +290,8 @@ const Chat = () => {
                 mentioned: mentionedUids,
                 edited: false,
                 deleted: false,
+                pinned: false,
+                pinnedAt: null,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             };

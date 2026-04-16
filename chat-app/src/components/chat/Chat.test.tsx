@@ -148,12 +148,13 @@ describe("Chat", () => {
         );
         vi.stubGlobal(
             "IntersectionObserver",
-            vi.fn().mockImplementation(() => ({
-                observe: vi.fn(),
-                disconnect: vi.fn(),
-                unobserve: vi.fn(),
-            }))
+            class {
+                observe = vi.fn();
+                disconnect = vi.fn();
+                unobserve = vi.fn();
+            }
         );
+        Element.prototype.scrollIntoView = vi.fn();
     });
 
     it("keeps non-deleted messages visible while hiding deleted ones", () => {
