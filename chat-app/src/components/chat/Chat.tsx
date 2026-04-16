@@ -8,7 +8,16 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import { addDoc, collection, serverTimestamp, doc, updateDoc, deleteField, onSnapshot } from "firebase/firestore";
+import {
+    collection,
+    doc,
+    getDoc,
+    serverTimestamp,
+    updateDoc,
+    deleteField,
+    onSnapshot,
+    setDoc,
+} from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "../../firebase";
 import useSubCollection from "../../hooks/useSubCollection";
@@ -50,6 +59,7 @@ const Chat = () => {
     const [showPinnedMessages, setShowPinnedMessages] = useState(false);
     const [showMemberList, setShowMemberList] = useState(false);
     const [memberMap, setMemberMap] = useState<Record<string, boolean> | undefined>(undefined);
+    const [channelIsPublic, setChannelIsPublic] = useState(false);
     const [pendingFiles, setPendingFiles] = useState<FileWithPreview[]>([]);
     const [dragOver, setDragOver] = useState(false);
     const [replyTarget, setReplyTarget] = useState<MessageDocument | null>(null);
@@ -124,12 +134,14 @@ const Chat = () => {
     useEffect(() => {
         if (!channelId) {
             setMemberMap(undefined);
+            setChannelIsPublic(false);
             return;
         }
         const channelRef = doc(db, "channels", channelId);
         const unsubscribe = onSnapshot(channelRef, (snapshot) => {
             const data = snapshot.data();
             setMemberMap((data?.members as Record<string, boolean>) ?? undefined);
+            setChannelIsPublic(data?.isPublic === true);
         });
         return unsubscribe;
     }, [channelId]);
@@ -308,6 +320,17 @@ const Chat = () => {
 
         try {
             const { text: displayText, textFileUrl } = await buildMessageTextData(text);
+            const channelRef = doc(db, "channels", channelId);
+            const messageRef = doc(collection(db, "channels", channelId, "messages"));
+            const channelSnapshot = await getDoc(channelRef);
+            const channelData = channelSnapshot.data() as
+                | {
+                      isPublic?: boolean;
+                      members?: Record<string, boolean>;
+                  }
+                | undefined;
+            const shouldJoinPublicChannel =
+                channelData?.isPublic === true && channelData.members?.[user.uid] !== true;
 
             const messageData: Record<string, unknown> = {
                 text: displayText,
@@ -329,10 +352,24 @@ const Chat = () => {
                 messageData.attachments = attachments;
             }
 
-            await addDoc(collection(db, "channels", channelId, "messages"), messageData);
+            // メンバー追加を先に確定させないと、メッセージ作成の
+            // セキュリティルール (isChannelMember) が通らない
+            if (shouldJoinPublicChannel) {
+                await setDoc(
+                    channelRef,
+                    {
+                        members: {
+                            [user.uid]: true,
+                        },
+                    },
+                    { merge: true }
+                );
+            }
+
+            await setDoc(messageRef, messageData);
             clearTyping();
             try {
-                await updateDoc(doc(db, "channels", channelId), {
+                await updateDoc(channelRef, {
                     lastMessageAt: serverTimestamp(),
                 });
             } catch (channelUpdateError) {
@@ -575,6 +612,7 @@ const Chat = () => {
                 isDirectMessage={isDirectMessage}
                 channelId={channelId}
                 memberMap={memberMap}
+                channelIsPublic={channelIsPublic}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 showPinnedMessages={showPinnedMessages}
