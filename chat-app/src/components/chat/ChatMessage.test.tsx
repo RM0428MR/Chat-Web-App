@@ -2,7 +2,24 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import ChatMessage from "./ChatMessage";
-import { MessageDocument } from "../../Types";
+import type { MessageDocument } from "../../Types";
+
+const mockState = {
+    channel: { channelId: "channel-1" },
+    user: {
+        user: {
+            uid: "user-1",
+            photo: null,
+            email: "user@example.com",
+            displayName: "Test User",
+        },
+    },
+};
+
+vi.mock("../../app/hooks", () => ({
+    useAppSelector: (selector: (state: typeof mockState) => unknown) =>
+        selector(mockState),
+}));
 
 vi.mock("../../hooks/useReactions", () => ({
     default: () => ({
@@ -11,20 +28,12 @@ vi.mock("../../hooks/useReactions", () => ({
     }),
 }));
 
-vi.mock("../../app/hooks", () => ({
-    useAppSelector: (selector: (state: unknown) => unknown) =>
-        selector({
-            channel: { channelId: "channel-1" },
-            user: { user: { uid: "user-1" } },
-        }),
+vi.mock("./ReactionPicker", () => ({
+    default: () => <div data-testid="reaction-picker" />,
 }));
 
 vi.mock("./ReactionBar", () => ({
     default: () => <div data-testid="reaction-bar" />,
-}));
-
-vi.mock("./ReactionPicker", () => ({
-    default: () => <button type="button">reaction picker</button>,
 }));
 
 vi.mock("../../firebase", () => ({
@@ -36,28 +45,45 @@ vi.mock("firebase/storage", () => ({
     getBlob: vi.fn(),
 }));
 
-const createMessage = (overrides?: Partial<MessageDocument>): MessageDocument => ({
-    id: "message-1",
-    text: "reply body",
-    author: {
-        uid: "user-1",
-        displayName: "Taro",
-        photoUrl: null,
-    },
-    mentioned: [],
-    edited: false,
-    deleted: false,
-    pinned: false,
-    pinnedAt: null,
-    createdAt: null,
-    updatedAt: null,
-    ...overrides,
-});
+const createMessage = (overrides?: Partial<MessageDocument>): MessageDocument =>
+    ({
+        id: "message-1",
+        text: "Hello",
+        author: {
+            uid: "user-1",
+            displayName: "Test User",
+            photoUrl: null,
+        },
+        mentioned: [],
+        edited: false,
+        deleted: false,
+        pinned: false,
+        pinnedAt: null,
+        createdAt: null,
+        updatedAt: null,
+        ...overrides,
+    }) as MessageDocument;
 
 describe("ChatMessage", () => {
+    it("hides deleted messages instead of rendering a placeholder", () => {
+        const { container } = render(
+            <ChatMessage
+                message={createMessage({ deleted: true })}
+                isOwn={true}
+                onEdit={vi.fn()}
+                onDelete={vi.fn()}
+                onPin={vi.fn()}
+                onReply={vi.fn()}
+            />
+        );
+
+        expect(container).toBeEmptyDOMElement();
+    });
+
     it("renders reply metadata and lets the user choose the message as a reply target", async () => {
         const onReply = vi.fn();
         const message = createMessage({
+            text: "reply body",
             replyTo: {
                 id: "message-0",
                 text: "original message",
