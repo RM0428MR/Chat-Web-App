@@ -34,8 +34,8 @@ export const buildEditedMessagePayload = (
         mentioned: message.mentioned,
         edited: true,
         deleted: false,
-        pinned: message.pinned,
-        pinnedAt: message.pinnedAt,
+        pinned: message.pinned ?? false,
+        pinnedAt: message.pinnedAt ?? null,
         createdAt: message.createdAt,
         updatedAt,
     };
@@ -63,8 +63,37 @@ export const buildDeletedMessagePayload = (
         mentioned: message.mentioned,
         edited: message.edited,
         deleted: true,
-        pinned: message.pinned,
-        pinnedAt: message.pinnedAt,
+        pinned: message.pinned ?? false,
+        pinnedAt: message.pinnedAt ?? null,
+        createdAt: message.createdAt,
+        updatedAt,
+    };
+
+    if (message.attachments) {
+        payload.attachments = message.attachments;
+    }
+
+    if (message.textFileUrl) {
+        payload.textFileUrl = message.textFileUrl;
+    }
+
+    return payload;
+};
+
+export const buildPinnedMessagePayload = (
+    message: MessageDocument,
+    pinned: boolean,
+    pinnedAt: MessagePayloadFields["pinnedAt"] | FieldValue,
+    updatedAt: UpdatedAtValue
+): MessagePayload => {
+    const payload: MessagePayload = {
+        text: message.text,
+        author: message.author,
+        mentioned: message.mentioned,
+        edited: message.edited,
+        deleted: message.deleted,
+        pinned,
+        pinnedAt,
         createdAt: message.createdAt,
         updatedAt,
     };
