@@ -54,6 +54,15 @@ function toMessageDocument(
         text: data.text ?? data.message ?? "",
         textFileUrl: data.textFileUrl,
         author,
+        replyTo: data.replyTo?.id
+            ? {
+                  id: data.replyTo.id,
+                  text: data.replyTo.text ?? "",
+                  authorDisplayName:
+                      data.replyTo.authorDisplayName ?? "不明なユーザー",
+                  deleted: data.replyTo.deleted ?? false,
+              }
+            : undefined,
         mentioned: data.mentioned ?? [],
         edited: data.edited ?? false,
         deleted: data.deleted ?? false,
