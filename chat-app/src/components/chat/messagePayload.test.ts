@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Timestamp } from "firebase/firestore";
-import { buildDeletedMessagePayload, buildEditedMessagePayload } from "./messagePayload";
+import { buildDeletedMessagePayload, buildEditedMessagePayload, buildPinnedMessagePayload } from "./messagePayload";
 import type { MessageDocument } from "../../Types";
 
 const createdAt = new Timestamp(100, 0);
@@ -70,5 +70,37 @@ describe("messagePayload", () => {
             createdAt,
             updatedAt,
         });
+    });
+
+    it("builds a full pin payload that preserves the message shape", () => {
+        const pinnedAt = new Timestamp(300, 0);
+        expect(buildPinnedMessagePayload(message, true, pinnedAt, updatedAt)).toEqual({
+            text: message.text,
+            textFileUrl: message.textFileUrl,
+            author: message.author,
+            mentioned: message.mentioned,
+            edited: message.edited,
+            deleted: message.deleted,
+            pinned: true,
+            pinnedAt,
+            attachments: message.attachments,
+            createdAt,
+            updatedAt,
+        });
+    });
+
+    it("defaults pinned/pinnedAt for legacy messages without those fields", () => {
+        const legacy = { ...message, pinned: undefined, pinnedAt: undefined } as unknown as MessageDocument;
+        const editPayload = buildEditedMessagePayload(
+            legacy,
+            { text: "new text", textFileUrl: undefined },
+            updatedAt
+        );
+        expect(editPayload.pinned).toBe(false);
+        expect(editPayload.pinnedAt).toBeNull();
+
+        const deletePayload = buildDeletedMessagePayload(legacy, updatedAt);
+        expect(deletePayload.pinned).toBe(false);
+        expect(deletePayload.pinnedAt).toBeNull();
     });
 });

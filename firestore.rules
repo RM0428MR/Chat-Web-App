@@ -57,9 +57,10 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 32;
 
       allow update: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(["displayName", "photoUrl", "updatedAt"])
+        && request.resource.data.keys().hasOnly(["displayName", "photoUrl", "createdAt", "updatedAt"])
         && request.resource.data.displayName.size() >= 1
-        && request.resource.data.displayName.size() <= 32;
+        && request.resource.data.displayName.size() <= 32
+        && request.resource.data.createdAt == resource.data.createdAt;
 
       allow delete: if false;
     }
@@ -88,6 +89,7 @@ service cloud.firestore {
             && request.resource.data.createdAt == resource.data.createdAt
           )
           ||
+          // メンバーによる lastMessageAt の更新（その他のフィールドは変更不可）
           (
             isChannelMember(channelId)
             && request.resource.data.channelName == resource.data.channelName
@@ -96,10 +98,10 @@ service cloud.firestore {
             && request.resource.data.members == resource.data.members
             && request.resource.data.archived == resource.data.archived
             && request.resource.data.isPublic == resource.data.isPublic
-            && request.resource.data.isDM == resource.data.isDM
             && request.resource.data.createdAt == resource.data.createdAt
           )
           ||
+          // 公開チャンネルへの自動参加（自分自身のみ追加可）
           (
             resource.data.isPublic == true
             && resource.data.members.get(request.auth.uid, false) != true
@@ -112,11 +114,10 @@ service cloud.firestore {
             && request.resource.data.members.diff(resource.data.members).changedKeys().size() == 0
             && request.resource.data.archived == resource.data.archived
             && request.resource.data.isPublic == resource.data.isPublic
-            && request.resource.data.isDM == resource.data.isDM
             && request.resource.data.createdAt == resource.data.createdAt
-            && request.resource.data.lastMessageAt == resource.data.lastMessageAt
           )
           ||
+          // プライベートチャンネルへのメンバー招待（既存メンバーのみ1人追加可）
           (
             isChannelMember(channelId)
             && resource.data.isPublic == false
@@ -129,9 +130,7 @@ service cloud.firestore {
             && request.resource.data.members.diff(resource.data.members).changedKeys().size() == 0
             && request.resource.data.archived == resource.data.archived
             && request.resource.data.isPublic == resource.data.isPublic
-            && request.resource.data.isDM == resource.data.isDM
             && request.resource.data.createdAt == resource.data.createdAt
-            && request.resource.data.lastMessageAt == resource.data.lastMessageAt
           )
         );
 
@@ -191,7 +190,7 @@ service cloud.firestore {
           && hasOnlyUpdatableMessageKeys(request.resource.data)
           && request.resource.data.author == resource.data.author
           && request.resource.data.mentioned == resource.data.mentioned
-          && request.resource.data.replyTo == resource.data.replyTo
+          && (!("replyTo" in resource.data) || request.resource.data.replyTo == resource.data.replyTo)
           && request.resource.data.createdAt == resource.data.createdAt
           && (
             // 編集
