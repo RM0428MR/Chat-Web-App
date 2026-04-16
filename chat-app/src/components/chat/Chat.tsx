@@ -263,6 +263,7 @@ const Chat = () => {
     );
 
     const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (uploading) return;
         if (e.target.files && e.target.files.length > 0) {
             handleFilesSelected(e.target.files);
         }
@@ -282,9 +283,9 @@ const Chat = () => {
     const handleDragOver = useCallback(
         (e: React.DragEvent) => {
             e.preventDefault();
-            if (channelId) setDragOver(true);
+            if (channelId && !uploading) setDragOver(true);
         },
-        [channelId]
+        [channelId, uploading]
     );
 
     const handleDragLeave = useCallback((e: React.DragEvent) => {
@@ -296,12 +297,12 @@ const Chat = () => {
         (e: React.DragEvent) => {
             e.preventDefault();
             setDragOver(false);
-            if (!channelId) return;
+            if (!channelId || uploading) return;
             if (e.dataTransfer.files.length > 0) {
                 handleFilesSelected(e.dataTransfer.files);
             }
         },
-        [channelId, handleFilesSelected]
+        [channelId, uploading, handleFilesSelected]
     );
 
     const doSend = async (
@@ -781,7 +782,7 @@ const Chat = () => {
                     aria-label="添付ファイルを追加"
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={!channelId}
+                    disabled={!channelId || uploading}
                 >
                     <AddCircleOutlineIcon />
                 </button>
