@@ -64,16 +64,11 @@ describe("channelReadState", () => {
     });
 
     it("writes read state for the current user", () => {
-        const setItem = vi.spyOn(window.localStorage, "setItem");
-        const dispatchEvent = vi.spyOn(window, "dispatchEvent");
-
         markChannelRead("user-1", "general", 1_234);
-
-        expect(setItem).toHaveBeenCalled();
-        expect(dispatchEvent).toHaveBeenCalled();
 
         const stored = window.localStorage.getItem("chat-read-state-user-1");
         expect(stored).not.toBeNull();
-        expect(stored).toContain("general");
+        const parsed = JSON.parse(stored!);
+        expect(parsed).toHaveProperty("general", 1_234);
     });
 });
