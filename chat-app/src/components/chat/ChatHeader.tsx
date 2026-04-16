@@ -108,7 +108,9 @@ const ChatHeader = ({
                             />
                         )}
                 </div>
-                <div className="chatHeaderSearch">
+                <div
+                    className={`chatHeaderSearch${searchQuery.trim() ? " chatHeaderSearch--active" : ""}`}
+                >
                     <label htmlFor="header-search" className="srOnly">
                         読み込み済みメッセージを検索
                     </label>
