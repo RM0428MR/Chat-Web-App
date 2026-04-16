@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./Chat.scss";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
@@ -134,11 +134,16 @@ const Chat = () => {
         return unsubscribe;
     }, [channelId]);
 
-    // Mark channel as read when switching channels or when new messages arrive
-    useEffect(() => {
-        if (channelId) {
-            markAsRead(channelId);
+    useLayoutEffect(() => {
+        if (!channelId) {
+            return;
         }
+
+        const latestMessage = messages[messages.length - 1];
+        markAsRead({
+            id: channelId,
+            lastMessageAt: latestMessage?.createdAt ?? null,
+        });
     }, [channelId, messages, markAsRead]);
 
     const uploadTextFile = async (text: string, channelId: string, uid: string): Promise<string> => {
