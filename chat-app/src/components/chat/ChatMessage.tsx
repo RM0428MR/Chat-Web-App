@@ -75,6 +75,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
     const [fullText, setFullText] = useState<string | null>(null);
     const [fullTextLoading, setFullTextLoading] = useState(false);
     const [textFileContent, setTextFileContent] = useState<string | null>(null);
+    const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(new Set());
     const channelId = useAppSelector((state) => state.channel.channelId);
     const user = useAppSelector((state) => state.user.user);
     const { reactions, toggleReaction } = useReactions(channelId, doc.id);
@@ -380,31 +381,59 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                 )}
                 {doc.attachments && doc.attachments.length > 0 && (
                     <div className="messageAttachments">
-                        {doc.attachments.map((att, i) =>
-                            att.type.startsWith("image/") ? (
-                                <div key={i} className="messageAttachmentWrapper">
-                                    <button
-                                        type="button"
-                                        className="messageAttachmentImage"
-                                        onClick={() => setLightboxUrl(att.url)}
-                                        aria-label={`${att.name} を拡大表示`}
-                                    >
-                                        <img src={att.url} alt={att.name} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="messageAttachmentDownload"
-                                        onClick={() => handleDownload(att.url, att.name)}
-                                        aria-label={`${att.name} をダウンロード`}
-                                    >
-                                        <DownloadIcon fontSize="small" />
-                                    </button>
-                                </div>
-                            ) : (
+                        {doc.attachments.map((att, i) => {
+                            const isSpoiler = att.spoiler === true;
+                            const isRevealed = revealedSpoilers.has(i);
+
+                            if (att.type.startsWith("image/")) {
+                                const handleImageClick = () => {
+                                    if (isSpoiler && !isRevealed) {
+                                        setRevealedSpoilers((prev) => new Set(prev).add(i));
+                                    } else {
+                                        setLightboxUrl(att.url);
+                                    }
+                                };
+
+                                return (
+                                    <div key={i} className="messageAttachmentWrapper">
+                                        <button
+                                            type="button"
+                                            className={`messageAttachmentImage${isSpoiler ? ` messageAttachmentSpoiler${isRevealed ? " messageAttachmentSpoiler--revealed" : ""}` : ""}`}
+                                            onClick={handleImageClick}
+                                            aria-label={isSpoiler && !isRevealed ? `${att.name} (ネタバレ - クリックで表示)` : `${att.name} を拡大表示`}
+                                        >
+                                            <img src={att.url} alt={att.name} />
+                                            {isSpoiler && !isRevealed && (
+                                                <span className="messageAttachmentSpoilerLabel">
+                                                    ネタバレ注意
+                                                </span>
+                                            )}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="messageAttachmentDownload"
+                                            onClick={() => handleDownload(att.url, att.name)}
+                                            aria-label={`${att.name} をダウンロード`}
+                                        >
+                                            <DownloadIcon fontSize="small" />
+                                        </button>
+                                    </div>
+                                );
+                            }
+
+                            return (
                                 <div key={i} className="messageAttachmentFile">
                                     <InsertDriveFileIcon fontSize="small" />
                                     <span className="messageAttachmentFileName">
-                                        {att.name}
+                                        {isSpoiler && !isRevealed ? (
+                                            <button
+                                                type="button"
+                                                className="messageAttachmentSpoilerReveal"
+                                                onClick={() => setRevealedSpoilers((prev) => new Set(prev).add(i))}
+                                            >
+                                                ネタバレファイル
+                                            </button>
+                                        ) : att.name}
                                     </span>
                                     <span className="messageAttachmentFileSize">
                                         {formatFileSize(att.size)}
@@ -418,8 +447,8 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                                         <DownloadIcon fontSize="small" />
                                     </button>
                                 </div>
-                            )
-                        )}
+                            );
+                        })}
                     </div>
                 )}
                 <ReactionBar

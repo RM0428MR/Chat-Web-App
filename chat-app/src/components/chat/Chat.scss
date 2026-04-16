@@ -145,6 +145,20 @@
       }
     }
 
+    .chatSpoilerToggle {
+      &--active {
+        color: var(--color-accent-error);
+        border-color: var(--color-accent-error);
+        background-color: rgba(var(--color-accent-error-rgb, 239, 68, 68), 0.1);
+
+        &:hover {
+          color: var(--color-accent-error);
+          background-color: rgba(var(--color-accent-error-rgb, 239, 68, 68), 0.18);
+          border-color: var(--color-accent-error);
+        }
+      }
+    }
+
     form {
       flex-grow: 1;
       display: flex;
@@ -386,6 +400,14 @@
       justify-content: center;
       font-size: var(--font-size-xs);
       color: var(--color-text-primary);
+    }
+  }
+
+  .chatSpoilerToggle {
+    &--active {
+      color: var(--color-accent-error);
+      border-color: var(--color-accent-error);
+      background-color: rgba(var(--color-accent-primary-rgb), 0.08);
     }
   }
 }
