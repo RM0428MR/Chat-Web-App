@@ -7,6 +7,7 @@ import { buildDeletedMessagePayload, buildEditedMessagePayload, buildPinnedMessa
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
+import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import {
     collection,
@@ -817,33 +818,35 @@ const Chat = () => {
                     <label htmlFor="message-input" className="srOnly">
                         メッセージを入力
                     </label>
-                    <textarea
-                        id="message-input"
-                        ref={textareaRef}
-                        placeholder={
-                            channelId
-                                ? `${isDirectMessage ? "@" : "#"}${channelName ?? "チャンネル"} にメッセージを送信`
-                                : "チャンネルを選択してください"
-                        }
-                        onChange={(e) => {
-                            setInputText(e.target.value);
-                            detectMentionQuery(e.target);
-                            sendTyping();
-                        }}
-                        onKeyDown={handleKeyDown}
-                        value={inputText}
-                        disabled={!channelId || uploading}
-                        autoComplete="off"
-                        rows={1}
-                    />
-                    <button
-                        type="submit"
-                        className="chatInputButton"
-                        disabled={!canSend || uploading}
-                        aria-label="送信"
-                    >
-                        送信
-                    </button>
+                    <div className="chatInputRow">
+                        <textarea
+                            id="message-input"
+                            ref={textareaRef}
+                            placeholder={
+                                channelId
+                                    ? `${isDirectMessage ? "@" : "#"}${channelName ?? "チャンネル"} にメッセージを送信`
+                                    : "チャンネルを選択してください"
+                            }
+                            onChange={(e) => {
+                                setInputText(e.target.value);
+                                detectMentionQuery(e.target);
+                                sendTyping();
+                            }}
+                            onKeyDown={handleKeyDown}
+                            value={inputText}
+                            disabled={!channelId || uploading}
+                            autoComplete="off"
+                            rows={1}
+                        />
+                        <button
+                            type="submit"
+                            className="chatInputButton"
+                            disabled={!canSend || uploading}
+                            aria-label="送信"
+                        >
+                            <SendRoundedIcon fontSize="small" />
+                        </button>
+                    </div>
                 </form>
             </div>
             {sendError && (

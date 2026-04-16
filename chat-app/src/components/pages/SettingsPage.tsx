@@ -96,8 +96,8 @@ const SettingsPage = () => {
                         value={theme}
                         onChange={(e) => dispatch(setTheme(e.target.value as ThemeMode))}
                     >
-                        <option value="dark">ダーク</option>
-                        <option value="light">ライト</option>
+                        <option value="dark">黒板</option>
+                        <option value="light">ノート</option>
                     </select>
                 </div>
             </section>

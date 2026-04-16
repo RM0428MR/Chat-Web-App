@@ -1,22 +1,28 @@
 .sidebarChannel {
-  margin-top: 2px;
   display: flex;
   align-items: center;
   position: relative;
+  margin-top: 4px;
 
   .sidebarChannelButton {
     display: flex;
     align-items: center;
+    gap: 10px;
     width: 100%;
-    padding: var(--space-2) var(--space-3);
+    padding: 10px 14px;
     background: none;
-    border: none;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-md);
+    border: 1px solid transparent;
+    color: var(--color-text-secondary);
+    font-size: 1.02rem;
     cursor: pointer;
-    border-radius: var(--radius-md);
+    border-radius: 12px;
     text-align: left;
     font-family: var(--font-family-base);
+    transition:
+      background-color var(--duration-fast) var(--easing-standard),
+      border-color var(--duration-fast) var(--easing-standard),
+      color var(--duration-fast) var(--easing-standard),
+      box-shadow var(--duration-fast) var(--easing-standard);
 
     &:hover {
       color: var(--color-text-primary);
@@ -25,27 +31,36 @@
 
     &:focus-visible {
       outline: 2px solid var(--color-accent-primary);
-      outline-offset: -2px;
+      outline-offset: -1px;
     }
 
     &--active {
-      color: var(--color-text-primary);
-      background-color: var(--color-surface-channel-hover);
+      color: var(--theme-channel-active-text);
+      background-color: var(--theme-channel-active-bg);
+      border-color: var(--theme-channel-active-border);
+      box-shadow: var(--theme-channel-active-shadow);
       font-weight: var(--font-weight-medium);
+
+      &::after {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: currentColor;
+        opacity: 0.5;
+        flex-shrink: 0;
+      }
     }
 
     &--unread {
       color: var(--color-text-primary);
       font-weight: var(--font-weight-bold);
-
-      .sidebarChannelHash {
-        color: var(--color-text-primary);
-      }
     }
 
     .sidebarChannelHash {
-      font-size: 22px;
+      font-size: 1.15rem;
       color: var(--color-text-muted);
+      flex-shrink: 0;
     }
 
     .sidebarChannelLabel {
@@ -58,31 +73,36 @@
 
     .sidebarChannelUnreadDot {
       flex-shrink: 0;
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 999px;
       background-color: var(--color-accent-primary);
+      box-shadow: 0 0 0 3px rgba(var(--color-accent-primary-rgb), 0.14);
     }
   }
 
   .sidebarChannelSettings {
     position: absolute;
-    right: var(--space-2);
+    right: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     background: none;
-    border: none;
+    border: 1px solid transparent;
     color: var(--color-text-muted);
     cursor: pointer;
     padding: var(--space-1);
-    border-radius: var(--radius-sm);
+    border-radius: 999px;
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition:
+      opacity var(--duration-fast) var(--easing-standard),
+      background-color var(--duration-fast) var(--easing-standard),
+      color var(--duration-fast) var(--easing-standard);
 
     &:hover {
       color: var(--color-text-primary);
       background-color: var(--color-surface-channel-hover);
+      border-color: var(--color-border-default);
     }
 
     &:focus-visible {
@@ -94,5 +114,17 @@
 
   &:hover .sidebarChannelSettings {
     opacity: 1;
+  }
+}
+
+[data-theme="chalkboard"] {
+  .sidebarChannelButton {
+    text-shadow: var(--theme-title-text-shadow);
+  }
+
+  .sidebarChannel .sidebarChannelButton .sidebarChannelUnreadDot {
+    box-shadow:
+      0 0 0 2px rgba(241, 238, 230, 0.12),
+      0 0 6px rgba(241, 238, 230, 0.08);
   }
 }
