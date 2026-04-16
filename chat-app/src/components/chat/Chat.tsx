@@ -3,7 +3,7 @@ import "./Chat.scss";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
 import MentionAutocomplete, { MAX_SUGGESTIONS } from "./MentionAutocomplete";
-import { buildDeletedMessagePayload, buildEditedMessagePayload } from "./messagePayload";
+import { buildDeletedMessagePayload, buildEditedMessagePayload, buildPinnedMessagePayload } from "./messagePayload";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
@@ -476,13 +476,19 @@ const Chat = () => {
 
     const handlePinMessage = async (messageId: string, pinned: boolean) => {
         if (!channelId) return;
+        const message = messages.find((m) => m.id === messageId);
+        if (!message) return;
         try {
             const msgRef = doc(db, "channels", channelId, "messages", messageId);
-            await updateDoc(msgRef, {
-                pinned,
-                pinnedAt: pinned ? serverTimestamp() : null,
-                updatedAt: serverTimestamp(),
-            });
+            await updateDoc(
+                msgRef,
+                buildPinnedMessagePayload(
+                    message,
+                    pinned,
+                    pinned ? serverTimestamp() : null,
+                    serverTimestamp()
+                )
+            );
         } catch {
             dispatch(addToast({ kind: "error", message: "ピン留めの更新に失敗しました" }));
         }
