@@ -59,8 +59,8 @@ const highlightMentions = (text: string): ReactNode[] => {
 type Props = {
     message: MessageDocument;
     isOwn: boolean;
-    onEdit: (messageId: string, newText: string) => void;
-    onDelete: (messageId: string) => void;
+    onEdit: (message: MessageDocument, newText: string) => void;
+    onDelete: (message: MessageDocument) => void;
     onPin: (messageId: string, pinned: boolean) => void;
 };
 
@@ -197,7 +197,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
         const trimmed = editText.trim();
         const originalText = doc.textFileUrl ? fullText ?? doc.text : doc.text;
         if (trimmed && trimmed !== originalText) {
-            onEdit(doc.id, trimmed);
+            onEdit(doc, trimmed);
         }
         setEditing(false);
     };
@@ -438,7 +438,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin }: Prop
                             </button>
                             <button
                                 className="messageActionButton"
-                                onClick={() => onDelete(doc.id)}
+                                onClick={() => onDelete(doc)}
                                 aria-label="メッセージを削除"
                                 type="button"
                             >
