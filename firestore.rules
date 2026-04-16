@@ -13,7 +13,7 @@ service cloud.firestore {
 
     function isChannelMember(channelId) {
       let ch = get(/databases/$(database)/documents/channels/$(channelId)).data;
-      return isSignedIn() && ch.members[request.auth.uid] == true;
+      return isSignedIn() && ch.members.get(request.auth.uid, false) == true;
     }
 
     function isPublicChannel(channelId) {
@@ -101,7 +101,7 @@ service cloud.firestore {
           ||
           (
             resource.data.isPublic == true
-            && resource.data.members[request.auth.uid] != true
+            && resource.data.members.get(request.auth.uid, false) != true
             && request.resource.data.channelName == resource.data.channelName
             && request.resource.data.description == resource.data.description
             && request.resource.data.createdBy == resource.data.createdBy
