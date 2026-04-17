@@ -1,5 +1,15 @@
 import { initializeApp, FirebaseApp } from "firebase/app";
-import { Auth, getAuth, GoogleAuthProvider, connectAuthEmulator } from "firebase/auth";
+import {
+    Auth,
+    browserLocalPersistence,
+    browserPopupRedirectResolver,
+    browserSessionPersistence,
+    connectAuthEmulator,
+    getAuth,
+    GoogleAuthProvider,
+    indexedDBLocalPersistence,
+    initializeAuth,
+} from "firebase/auth";
 import { Firestore, getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 import { FirebaseStorage, getStorage, connectStorageEmulator } from "firebase/storage";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, AppCheck } from "firebase/app-check";
@@ -34,7 +44,26 @@ if (missingKeys.length === 0) {
         appId: import.meta.env.VITE_FIREBASE_APP_ID!,
     };
     app = initializeApp(firebaseConfig);
-    _auth = getAuth(app);
+    // モバイル (iOS Safari / Chrome / Firefox) では sessionStorage が
+    // ITP / ストレージ分割の影響で redirect の往復中に失われやすい。
+    // indexedDB を最優先にし、利用不可な環境でも段階的にフォールバックする。
+    // popupRedirectResolver を明示して、signInWithPopup / signInWithRedirect /
+    // getRedirectResult 全てで同じ resolver を使わせる。
+    try {
+        _auth = initializeAuth(app, {
+            persistence: [
+                indexedDBLocalPersistence,
+                browserLocalPersistence,
+                browserSessionPersistence,
+            ],
+            popupRedirectResolver: browserPopupRedirectResolver,
+        });
+    } catch (err) {
+        // jsdom のようにストレージクラスを解決できない環境、あるいは既に
+        // getAuth 経由で初期化済みの場合は既存の Auth インスタンスを再利用する。
+        console.warn("initializeAuth に失敗したため getAuth にフォールバックします:", err);
+        _auth = getAuth(app);
+    }
     _db = getFirestore(app);
     _storage = getStorage(app);
 
@@ -75,3 +104,5 @@ export const storage = _storage as FirebaseStorage;
 export const appCheck = _appCheck;
 
 export const provider = new GoogleAuthProvider();
+// 既存セッションに引きずられない・state 不整合を避けるため明示で選択画面を出す
+provider.setCustomParameters({ prompt: "select_account" });
