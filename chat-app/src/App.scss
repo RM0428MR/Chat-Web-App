@@ -320,7 +320,7 @@
 }
 
 [data-theme="chalkboard"] .channelPage > .sidebar {
-  border-right: none;
+  border-right: 1px solid var(--theme-sidebar-divider);
 }
 
 [data-theme="notebook"] .channelPageSpine,
