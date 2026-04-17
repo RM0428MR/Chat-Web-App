@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Routes, Route, Navigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
 import "./App.scss";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import Chat from "./components/chat/Chat";
@@ -16,6 +16,45 @@ import { ErrorBoundary } from "react-error-boundary";
 import { ErrorFallBack } from "./utils/ErrorFallBack";
 import { syncUserProfile } from "./utils/syncUserProfile";
 
+type MobileView = "channelList" | "chat";
+
+const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
+
+const getInitialMobileViewport = () => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return false;
+    }
+
+    return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+};
+
+const useIsMobileViewport = () => {
+    const [isMobileViewport, setIsMobileViewport] = useState(getInitialMobileViewport);
+
+    useEffect(() => {
+        if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+            return;
+        }
+
+        const mediaQuery = window.matchMedia(MOBILE_MEDIA_QUERY);
+        const handleChange = (event: MediaQueryListEvent) => {
+            setIsMobileViewport(event.matches);
+        };
+
+        setIsMobileViewport(mediaQuery.matches);
+
+        if (typeof mediaQuery.addEventListener === "function") {
+            mediaQuery.addEventListener("change", handleChange);
+            return () => mediaQuery.removeEventListener("change", handleChange);
+        }
+
+        mediaQuery.addListener(handleChange);
+        return () => mediaQuery.removeListener(handleChange);
+    }, []);
+
+    return isMobileViewport;
+};
+
 const ThemeSceneDecorations = () => {
     return (
         <div className="channelPageDecor" aria-hidden="true">
@@ -28,6 +67,59 @@ const ThemeSceneDecorations = () => {
                 <span className="channelPageChalk channelPageChalk--white channelPageChalk--single" />
                 <span className="channelPagePencil" />
             </div>
+        </div>
+    );
+};
+
+const ChannelWorkspace = ({ activeChannelId }: { activeChannelId: string | null }) => {
+    const isMobileViewport = useIsMobileViewport();
+    const navigate = useNavigate();
+    const [mobileView, setMobileView] = useState<MobileView>(() =>
+        activeChannelId ? "chat" : "channelList"
+    );
+
+    useEffect(() => {
+        setMobileView(activeChannelId ? "chat" : "channelList");
+    }, [activeChannelId]);
+
+    const handleChannelSelect = useCallback(() => {
+        if (isMobileViewport) {
+            setMobileView("chat");
+        }
+    }, [isMobileViewport]);
+
+    const handleBackToChannelList = useCallback(() => {
+        if (!isMobileViewport) return;
+
+        setMobileView("channelList");
+        navigate("/");
+    }, [isMobileViewport, navigate]);
+
+    const pageClassName = [
+        "channelPage",
+        isMobileViewport ? "channelPage--mobile" : "",
+        isMobileViewport && mobileView === "channelList"
+            ? "channelPage--mobile-list"
+            : "",
+        isMobileViewport && mobileView === "chat" ? "channelPage--mobile-chat" : "",
+    ]
+        .filter(Boolean)
+        .join(" ");
+
+    return (
+        <div className={pageClassName}>
+            <ThemeSceneDecorations />
+            <Sidebar
+                isMobileViewport={isMobileViewport}
+                mobileView={mobileView}
+                onChannelSelect={handleChannelSelect}
+            />
+            <Chat
+                isMobileViewport={isMobileViewport}
+                mobileView={mobileView}
+                onMobileBack={handleBackToChannelList}
+            />
+            <CreateChannelModal />
         </div>
     );
 };
@@ -71,26 +163,12 @@ const ChannelPageWrapper = () => {
         }
     }, [channelId, channels.channelId, dispatch]);
 
-    return (
-        <div className="channelPage">
-            <ThemeSceneDecorations />
-            <Sidebar />
-            <Chat />
-            <CreateChannelModal />
-        </div>
-    );
+    return <ChannelWorkspace activeChannelId={channelId ?? null} />;
 };
 
 /** メインチャンネルページ（チャンネル未選択） */
 const MainPage = () => {
-    return (
-        <div className="channelPage">
-            <ThemeSceneDecorations />
-            <Sidebar />
-            <Chat />
-            <CreateChannelModal />
-        </div>
-    );
+    return <ChannelWorkspace activeChannelId={null} />;
 };
 
 /** 認証ガード */

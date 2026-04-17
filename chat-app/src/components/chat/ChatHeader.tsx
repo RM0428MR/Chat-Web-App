@@ -1,10 +1,8 @@
 import "./ChatHeader.scss";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import SearchIcon from "@mui/icons-material/Search";
-import MenuIcon from "@mui/icons-material/Menu";
-import { useAppDispatch } from "../../app/hooks";
-import { toggleSidebar } from "../../features/uiSlice";
 import PinnedMessages from "./PinnedMessages";
 import MemberList from "./MemberList";
 import usePinnedMessages from "../../hooks/usePinnedMessages";
@@ -23,6 +21,8 @@ type Props = {
     onNavigateToMessage: (messageId: string) => void;
     showMemberList: boolean;
     onToggleMemberList: () => void;
+    showBackButton: boolean;
+    onBack?: () => void;
 };
 
 const ChatHeader = ({
@@ -39,21 +39,25 @@ const ChatHeader = ({
     onNavigateToMessage,
     showMemberList,
     onToggleMemberList,
+    showBackButton,
+    onBack,
 }: Props) => {
-    const dispatch = useAppDispatch();
     const { pinnedMessages } = usePinnedMessages();
+    const hasActiveChannel = Boolean(channelId);
 
     return (
         <header className="chatHeader">
             <div className="chatHeaderLeft">
-                <button
-                    className="chatHeaderMenuButton"
-                    onClick={() => dispatch(toggleSidebar())}
-                    aria-label="サイドバーを開閉"
-                    type="button"
-                >
-                    <MenuIcon />
-                </button>
+                {showBackButton && (
+                    <button
+                        className="chatHeaderBackButton"
+                        onClick={onBack}
+                        aria-label="チャンネル一覧へ戻る"
+                        type="button"
+                    >
+                        <ArrowBackRoundedIcon />
+                    </button>
+                )}
                 <h3>
                     <span className="chatHeaderHash" aria-hidden="true">
                         {isDirectMessage ? "@" : "#"}
@@ -69,6 +73,7 @@ const ChatHeader = ({
                         aria-label="ピン留め"
                         type="button"
                         onClick={onTogglePinnedMessages}
+                        disabled={!hasActiveChannel}
                     >
                         <PushPinIcon />
                         {pinnedMessages.length > 0 && (
@@ -91,6 +96,7 @@ const ChatHeader = ({
                         aria-label="メンバー一覧"
                         type="button"
                         onClick={onToggleMemberList}
+                        disabled={!hasActiveChannel}
                     >
                         <PeopleAltIcon />
                         {memberMap && Object.keys(memberMap).length > 0 && (
@@ -122,6 +128,7 @@ const ChatHeader = ({
                         onChange={(e) => onSearchChange(e.target.value)}
                         maxLength={100}
                         aria-describedby="header-search-help"
+                        disabled={!hasActiveChannel}
                     />
                     <span id="header-search-help" className="srOnly">
                         現在読み込まれているメッセージのみを検索します。

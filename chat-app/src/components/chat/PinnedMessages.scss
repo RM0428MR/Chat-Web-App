@@ -142,3 +142,17 @@
     }
   }
 }
+
+@media (max-width: 767px) {
+  .pinnedMessages {
+    right: 0;
+    width: min(100vw - 24px, 360px);
+    max-height: min(60vh, 400px);
+
+    .pinnedMessagesHeader .pinnedMessagesClose,
+    .pinnedMessageItem .pinnedMessageUnpin {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}

@@ -1,20 +1,18 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import ChatHeader from "./ChatHeader";
 
-const dispatchMock = vi.fn();
-
-vi.mock("../../app/hooks", () => ({
-    useAppDispatch: () => dispatchMock,
-    useAppSelector: (selector: unknown) => null,
-}));
-
-vi.mock("../../features/uiSlice", () => ({
-    toggleSidebar: () => ({ type: "ui/toggleSidebar" }),
-}));
-
 vi.mock("../../hooks/usePinnedMessages", () => ({
     default: () => ({ pinnedMessages: [], loading: false }),
+}));
+
+vi.mock("./PinnedMessages", () => ({
+    default: () => <div data-testid="pinned-messages" />,
+}));
+
+vi.mock("./MemberList", () => ({
+    default: () => <div data-testid="member-list" />,
 }));
 
 describe("ChatHeader", () => {
@@ -34,6 +32,8 @@ describe("ChatHeader", () => {
                 onNavigateToMessage={() => {}}
                 showMemberList={false}
                 onToggleMemberList={() => {}}
+                showBackButton={false}
+                onBack={() => {}}
             />
         );
 
@@ -43,5 +43,33 @@ describe("ChatHeader", () => {
         expect(
             screen.getByText("現在読み込まれているメッセージのみを検索します。")
         ).toBeInTheDocument();
+    });
+
+    it("renders a mobile back button when requested", async () => {
+        const onBack = vi.fn();
+
+        render(
+            <ChatHeader
+                channelName="general"
+                isDirectMessage={false}
+                channelId="ch1"
+                memberMap={undefined}
+                channelIsPublic={true}
+                searchQuery=""
+                onSearchChange={() => {}}
+                showPinnedMessages={false}
+                onTogglePinnedMessages={() => {}}
+                onUnpinMessage={() => {}}
+                onNavigateToMessage={() => {}}
+                showMemberList={false}
+                onToggleMemberList={() => {}}
+                showBackButton={true}
+                onBack={onBack}
+            />
+        );
+
+        await userEvent.click(screen.getByRole("button", { name: "チャンネル一覧へ戻る" }));
+
+        expect(onBack).toHaveBeenCalledTimes(1);
     });
 });

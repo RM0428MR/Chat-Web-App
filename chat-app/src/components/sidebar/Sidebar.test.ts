@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildDirectMessageLabel, getDirectMessagePeerId } from "./Sidebar";
 import { ChannelDocument, UserDocument } from "../../Types";
+
+vi.mock("../../firebase", () => ({
+    auth: {
+        signOut: vi.fn(),
+    },
+}));
 
 const createChannel = (): ChannelDocument => ({
     id: "dm-1",
