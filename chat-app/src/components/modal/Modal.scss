@@ -181,3 +181,8 @@
     }
   }
 }
+
+[data-theme="chalkboard"] .modal {
+  background-color: rgba(38, 49, 44, 0.95);
+  border: 1px solid var(--color-border-default);
+}
