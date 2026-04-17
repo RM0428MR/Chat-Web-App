@@ -12,6 +12,7 @@
   .chatMessage {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     scroll-behavior: smooth;
     padding: 18px 0 8px;
     scrollbar-gutter: stable;
@@ -103,7 +104,7 @@
 
   .chatInput {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: var(--space-2);
     min-height: var(--composer-height);
     margin: 0 var(--content-padding-x) 18px;
@@ -120,8 +121,8 @@
       color: var(--color-text-muted);
       cursor: pointer;
       padding: var(--space-1);
-      min-width: 36px;
-      min-height: 36px;
+      min-width: 40px;
+      min-height: 40px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -161,6 +162,7 @@
 
     form {
       flex-grow: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: stretch;
@@ -218,6 +220,7 @@
         align-items: center;
         gap: 10px;
         min-height: 40px;
+        min-width: 0;
       }
 
       textarea {
@@ -230,11 +233,13 @@
         font-size: 1rem;
         font-family: var(--font-family-base);
         width: 100%;
+        min-width: 0;
         resize: none;
         min-height: calc(1.65em + 10px);
         max-height: 9em;
         overflow-y: auto;
         line-height: 1.65;
+        overflow-wrap: anywhere;
         text-shadow: var(--theme-body-text-shadow);
 
         &::placeholder {
@@ -264,8 +269,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 36px;
-        height: 36px;
+        width: 40px;
+        height: 40px;
         flex-shrink: 0;
         border: 1px solid var(--color-border-default);
         border-radius: 999px;
@@ -440,20 +445,55 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .chat {
+    &.chat--mobile-hidden {
+      display: none;
+    }
+
+    .chatMessage {
+      padding-top: 10px;
+    }
+
     .chatInput,
     .chatFilePreview,
     .chatSendError,
     .chatUploadProgress {
-      margin-left: var(--space-4);
-      margin-right: var(--space-4);
+      margin-left: var(--space-3);
+      margin-right: var(--space-3);
       padding-left: 0;
       padding-right: 0;
     }
 
     .chatInput {
-      margin-bottom: var(--space-4);
+      margin-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+      padding: 10px 12px;
+      border-radius: 18px;
+
+      .chatInputIcon,
+      form .chatInputButton {
+        min-width: 44px;
+        min-height: 44px;
+        width: 44px;
+        height: 44px;
+      }
+
+      form .chatInputRow {
+        gap: var(--space-2);
+      }
+
+      form textarea {
+        min-height: calc(1.55em + 10px);
+        font-size: 16px;
+      }
+    }
+
+    .chatFilePreview {
+      padding-bottom: var(--space-2);
+
+      .chatFilePreviewItem {
+        max-width: min(100%, 280px);
+      }
     }
   }
 }

@@ -207,11 +207,14 @@
   --theme-avatar-ring: rgba(241, 238, 230, 0.18);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   :root {
     --scene-frame-size: 12px;
-    --sidebar-width: min(88vw, 322px);
+    --sidebar-width: 100vw;
     --notebook-gap: 18px;
+    --header-height: 64px;
+    --composer-height: 64px;
+    --content-padding-x: 16px;
   }
 }
 
