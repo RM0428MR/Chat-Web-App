@@ -75,6 +75,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
     const [fullText, setFullText] = useState<string | null>(null);
     const [fullTextLoading, setFullTextLoading] = useState(false);
     const [textFileContent, setTextFileContent] = useState<string | null>(null);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
     const channelId = useAppSelector((state) => state.channel.channelId);
     const user = useAppSelector((state) => state.user.user);
     const { reactions, toggleReaction } = useReactions(channelId, doc.id);
@@ -460,12 +461,36 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                             </button>
                             <button
                                 className="messageActionButton"
-                                onClick={() => onDelete(doc)}
+                                onClick={() => setConfirmingDelete(true)}
                                 aria-label="メッセージを削除"
                                 type="button"
                             >
                                 <DeleteIcon fontSize="small" />
                             </button>
+                            {confirmingDelete && (
+                                <div className="messageDeleteConfirm">
+                                    <p className="messageDeleteConfirmText">このメッセージを削除しますか？</p>
+                                    <div className="messageDeleteConfirmActions">
+                                        <button
+                                            className="messageDeleteConfirmCancel"
+                                            onClick={() => setConfirmingDelete(false)}
+                                            type="button"
+                                        >
+                                            キャンセル
+                                        </button>
+                                        <button
+                                            className="messageDeleteConfirmDelete"
+                                            onClick={() => {
+                                                setConfirmingDelete(false);
+                                                onDelete(doc);
+                                            }}
+                                            type="button"
+                                        >
+                                            削除
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </>
                     )}
                 </div>
