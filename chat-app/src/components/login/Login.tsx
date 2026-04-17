@@ -56,7 +56,7 @@ const Login = () => {
     return (
         <main className="login">
             <div className="loginLogo">
-                <img src="/chat.jpg" alt="Chat アプリのロゴ" />
+                <img src="/ChatAppIcon.png" alt="Chat アプリのロゴ" />
             </div>
 
             <h1 className="loginTitle">Chat</h1>
