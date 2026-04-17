@@ -35,6 +35,15 @@
   }
 }
 
+@media (max-width: 767px) {
+  .toastContainer {
+    left: calc(var(--space-3) + var(--safe-area-left));
+    right: calc(var(--space-3) + var(--safe-area-right));
+    bottom: calc(var(--space-3) + var(--safe-area-bottom));
+    max-width: none;
+  }
+}
+
 .toastDismiss {
   background: none;
   border: none;
