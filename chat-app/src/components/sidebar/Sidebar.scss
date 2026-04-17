@@ -105,8 +105,8 @@
       color: var(--color-text-muted);
       cursor: pointer;
       padding: var(--space-1);
-      min-width: 32px;
-      min-height: 32px;
+      min-width: 40px;
+      min-height: 40px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -216,8 +216,9 @@
     .sidebarVoice {
       display: flex;
       align-items: center;
-      gap: var(--space-1);
+      gap: 2px;
       margin-left: auto;
+      margin-right: -2px;
       position: relative;
       z-index: 1;
 
@@ -226,7 +227,7 @@
         border: 1px solid transparent;
         color: var(--color-text-muted);
         cursor: pointer;
-        padding: var(--space-1);
+        padding: 3px;
         min-width: 34px;
         min-height: 34px;
         display: flex;
@@ -335,23 +336,59 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .sidebar {
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    z-index: var(--z-sidebar-overlay);
-    transform: translateX(-100%);
-    transition: transform var(--duration-normal) var(--easing-standard);
-    box-shadow: var(--shadow-elevated);
-    background: var(--theme-floating-bg);
-    backdrop-filter: blur(8px);
-    border: none;
-    border-radius: 0;
+    width: 100%;
+    min-width: 100%;
+    flex: 1 1 auto;
 
-    &.sidebar--open {
-      transform: translateX(0);
+    &.sidebar--mobile-hidden {
+      display: none;
+    }
+
+    .sidebarTop {
+      min-height: 64px;
+      padding: 0 var(--space-4);
+
+      .serverIcon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+
+        img {
+          width: 28px;
+        }
+      }
+    }
+
+    .sidebarChannels {
+      padding: var(--space-3) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom));
+
+      .sidebarChannelsHeader {
+        margin-top: 10px;
+      }
+
+      .sidebarAddButton {
+        min-width: 44px;
+        min-height: 44px;
+      }
+    }
+
+    .sidebarFooter {
+      min-height: 84px;
+      margin: 8px 12px calc(12px + env(safe-area-inset-bottom));
+      padding: 18px var(--space-3) 12px;
+      border-radius: 16px;
+
+      &::before,
+      &::after {
+        display: none;
+      }
+
+      .sidebarVoice .sidebarIconButton {
+        min-width: 44px;
+        min-height: 44px;
+      }
     }
   }
 }

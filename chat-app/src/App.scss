@@ -7,7 +7,8 @@
   position: relative;
   display: flex;
   gap: 0;
-  height: 100vh;
+  min-height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   isolation: isolate;
   padding: 0;
@@ -24,6 +25,8 @@
   > * {
     position: relative;
     z-index: 1;
+    min-width: 0;
+    min-height: 0;
   }
 }
 
@@ -415,17 +418,227 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .channelPage {
     gap: 0;
   }
 
+  .channelPage--mobile {
+    min-height: 100vh;
+    height: 100dvh;
+  }
+
+  .channelPageDecor,
   .channelPageSpine,
   .channelPageProps {
     display: none;
   }
 
-  [data-theme="notebook"] .channelPage > .chat {
-    border-radius: 0;
+  .channelPage--mobile.channelPage--mobile-list > .chat {
+    display: none;
+  }
+
+  .channelPage--mobile.channelPage--mobile-chat > .sidebar {
+    display: none;
+  }
+
+  [data-theme="notebook"] .channelPage--mobile {
+    background: linear-gradient(180deg, #fbf8f2 0%, #f5efe4 52%, #ece3d2 100%);
+
+    &::before {
+      background:
+        linear-gradient(90deg, rgba(214, 79, 79, 0.18) 34px, transparent 34px),
+        repeating-linear-gradient(
+          180deg,
+          transparent 0px,
+          transparent 39px,
+          rgba(118, 147, 186, 0.2) 39px,
+          rgba(118, 147, 186, 0.2) 41px,
+          transparent 41px,
+          transparent 42px
+        ),
+        radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.34), transparent 18%),
+        radial-gradient(circle at 82% 74%, rgba(165, 133, 76, 0.08), transparent 20%);
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+
+  [data-theme="notebook"] .channelPage--mobile > .sidebar,
+  [data-theme="notebook"] .channelPage--mobile > .chat {
+    background:
+      linear-gradient(90deg, rgba(214, 79, 79, 0.16) 34px, transparent 34px),
+      repeating-linear-gradient(
+        180deg,
+        transparent 0px,
+        transparent 39px,
+        rgba(118, 147, 186, 0.22) 39px,
+        rgba(118, 147, 186, 0.22) 41px,
+        transparent 41px,
+        transparent 42px
+      ),
+      radial-gradient(circle at 18% 10%, rgba(255, 255, 255, 0.56), transparent 18%),
+      radial-gradient(circle at 78% 72%, rgba(145, 116, 75, 0.08), transparent 22%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(0, 0, 0, 0.04)),
+      linear-gradient(180deg, #fffaf2, #f7f0e3 54%, #efe4d1 100%);
+    background-size: 100% 100%, 100% 42px, 200px 200px, 240px 240px, 100% 100%, 100% 100%;
+    box-shadow:
+      inset 0 0 0 1px rgba(145, 127, 101, 0.12),
+      0 8px 24px rgba(145, 116, 75, 0.06);
+  }
+
+  [data-theme="notebook"] .channelPage--mobile .sidebarTop,
+  [data-theme="notebook"] .channelPage--mobile .chatHeader {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.26)),
+      linear-gradient(90deg, rgba(214, 79, 79, 0.12) 34px, transparent 34px);
+    box-shadow: inset 0 -1px 0 rgba(118, 147, 186, 0.24);
+  }
+
+  [data-theme="notebook"] .channelPage--mobile .sidebarChannels {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0)),
+      linear-gradient(90deg, rgba(214, 79, 79, 0.08) 34px, transparent 34px);
+    border-top: 1px solid rgba(118, 147, 186, 0.14);
+  }
+
+  [data-theme="notebook"] .channelPage--mobile .sidebarChannelButton {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.44), rgba(255, 255, 255, 0.08)),
+      linear-gradient(90deg, rgba(214, 79, 79, 0.06) 34px, transparent 34px);
+    border-color: rgba(118, 147, 186, 0.1);
+    box-shadow: inset 0 -1px 0 rgba(118, 147, 186, 0.12);
+  }
+
+  [data-theme="notebook"] .channelPage--mobile .sidebarChannelButton--active {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(226, 235, 248, 0.54)),
+      linear-gradient(90deg, rgba(214, 79, 79, 0.12) 34px, transparent 34px);
+    border-color: rgba(118, 147, 186, 0.22);
+    box-shadow:
+      inset 0 -1px 0 rgba(118, 147, 186, 0.22),
+      0 8px 18px rgba(145, 116, 75, 0.08);
+  }
+
+  [data-theme="notebook"] .channelPage--mobile .sidebarTop h3,
+  [data-theme="notebook"] .channelPage--mobile .chatHeader h3,
+  [data-theme="notebook"] .channelPage--mobile .sidebarHeader h4 {
+    font-family: "Klee One", var(--font-family-base);
+    letter-spacing: 0.02em;
+  }
+
+  [data-theme="notebook"] .channelPage--mobile .chatInput,
+  [data-theme="notebook"] .channelPage--mobile .sidebarFooter {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(241, 235, 224, 0.9)),
+      linear-gradient(90deg, rgba(214, 79, 79, 0.1) 34px, transparent 34px);
+    border-color: rgba(145, 127, 101, 0.18);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.52),
+      0 10px 20px rgba(145, 116, 75, 0.08);
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile {
+    background: linear-gradient(180deg, #41544b 0%, #35443c 42%, #2a3631 100%);
+
+    &::before {
+      background:
+        radial-gradient(circle at 18% 16%, rgba(255, 255, 255, 0.16), transparent 24%),
+        radial-gradient(circle at 74% 24%, rgba(255, 255, 255, 0.14), transparent 26%),
+        radial-gradient(circle at 28% 76%, rgba(255, 255, 255, 0.1), transparent 24%),
+        radial-gradient(circle at 84% 78%, rgba(255, 255, 255, 0.08), transparent 18%),
+        repeating-linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.03) 0px,
+          rgba(255, 255, 255, 0.03) 2px,
+          rgba(255, 255, 255, 0) 10px,
+          rgba(255, 255, 255, 0) 18px
+        ),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.08));
+      opacity: 0.78;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.16);
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile > .sidebar,
+  [data-theme="chalkboard"] .channelPage--mobile > .chat {
+    background:
+      radial-gradient(circle at 18% 14%, rgba(255, 255, 255, 0.12), transparent 18%),
+      radial-gradient(circle at 72% 76%, rgba(255, 255, 255, 0.08), transparent 24%),
+      repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.028) 0px,
+        rgba(255, 255, 255, 0.028) 2px,
+        rgba(255, 255, 255, 0) 10px,
+        rgba(255, 255, 255, 0) 18px
+      ),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.14)),
+      linear-gradient(180deg, #465a50, #324039 58%, #28342f 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(241, 238, 230, 0.08),
+      inset 0 0 28px rgba(0, 0, 0, 0.24);
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile .sidebarTop,
+  [data-theme="chalkboard"] .channelPage--mobile .chatHeader {
+    background:
+      linear-gradient(180deg, #7c5e45 0 8px, rgba(0, 0, 0, 0) 8px),
+      linear-gradient(180deg, rgba(55, 70, 63, 0.94), rgba(39, 52, 46, 0.88));
+    border-bottom-color: rgba(241, 238, 230, 0.24);
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile .sidebarChannels {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.08)),
+      repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.02) 0px,
+        rgba(255, 255, 255, 0.02) 2px,
+        rgba(255, 255, 255, 0) 14px,
+        rgba(255, 255, 255, 0) 22px
+      );
+    border-top: 1px solid rgba(241, 238, 230, 0.08);
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile .sidebarChannelButton {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.08));
+    border-color: rgba(241, 238, 230, 0.08);
+    text-shadow:
+      0 1px 0 rgba(0, 0, 0, 0.34),
+      0 0 8px rgba(241, 238, 230, 0.04);
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile .sidebarChannelButton--active {
+    background:
+      radial-gradient(circle at 14% 50%, rgba(241, 238, 230, 0.12), transparent 22%),
+      linear-gradient(180deg, rgba(241, 238, 230, 0.13), rgba(241, 238, 230, 0.05));
+    border-color: rgba(241, 238, 230, 0.22);
+    box-shadow:
+      inset 0 0 0 1px rgba(241, 238, 230, 0.1),
+      0 10px 18px rgba(0, 0, 0, 0.16);
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile .sidebarTop h3,
+  [data-theme="chalkboard"] .channelPage--mobile .chatHeader h3,
+  [data-theme="chalkboard"] .channelPage--mobile .sidebarHeader h4 {
+    font-family: var(--font-family-handwritten);
+    letter-spacing: 0.04em;
+  }
+
+  [data-theme="chalkboard"] .channelPage--mobile .chatInput,
+  [data-theme="chalkboard"] .channelPage--mobile .sidebarFooter {
+    background:
+      linear-gradient(180deg, #6f523c 0 6px, rgba(0, 0, 0, 0) 6px),
+      linear-gradient(180deg, rgba(39, 54, 47, 0.96), rgba(31, 43, 38, 0.9));
+    border-color: rgba(241, 238, 230, 0.18);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 10px 18px rgba(0, 0, 0, 0.18);
   }
 }

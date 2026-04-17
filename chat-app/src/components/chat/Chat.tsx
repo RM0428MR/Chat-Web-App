@@ -34,6 +34,12 @@ import useMarkAsRead from "../../hooks/useMarkAsRead";
 import { addToast } from "../../features/uiSlice";
 import type { MessageDocument } from "../../Types";
 
+type Props = {
+    isMobileViewport?: boolean;
+    mobileView?: "channelList" | "chat";
+    onMobileBack?: () => void;
+};
+
 const SCROLL_THRESHOLD = 100;
 const MAX_RETRIES = 2;
 const TEXT_FILE_THRESHOLD = 2000;
@@ -52,7 +58,11 @@ const buildReplyPreview = (message: MessageDocument) => ({
     deleted: message.deleted,
 });
 
-const Chat = () => {
+const Chat = ({
+    isMobileViewport = false,
+    mobileView = "chat",
+    onMobileBack,
+}: Props) => {
     const [sendError, setSendError] = useState<string | null>(null);
     const [retryPayload, setRetryPayload] = useState<{
         text: string;
@@ -132,6 +142,13 @@ const Chat = () => {
         setShowMemberList(false);
         setReplyTarget(null);
     }, [channelId]);
+
+    useEffect(() => {
+        if (!isMobileViewport || mobileView === "chat") return;
+
+        setShowPinnedMessages(false);
+        setShowMemberList(false);
+    }, [isMobileViewport, mobileView]);
 
     // Listen to channel document for member map
     useEffect(() => {
@@ -616,10 +633,13 @@ const Chat = () => {
 
     return (
         <main
-            className={`chat${dragOver ? " chat--dragover" : ""}`}
+            className={`chat${dragOver ? " chat--dragover" : ""}${
+                isMobileViewport && mobileView !== "chat" ? " chat--mobile-hidden" : ""
+            }`}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
+            aria-hidden={isMobileViewport && mobileView !== "chat" ? true : undefined}
         >
             <ChatHeader
                 channelName={channelName}
@@ -635,6 +655,8 @@ const Chat = () => {
                 onNavigateToMessage={scrollToMessage}
                 showMemberList={showMemberList}
                 onToggleMemberList={() => setShowMemberList((prev) => !prev)}
+                showBackButton={isMobileViewport}
+                onBack={onMobileBack}
             />
 
             <div

@@ -18,6 +18,12 @@ import LightModeIcon from "@mui/icons-material/LightMode";
 import CreateDMModal from "../modal/CreateDMModal";
 import { ChannelDocument, UserDocument } from "../../Types";
 
+type Props = {
+    isMobileViewport?: boolean;
+    mobileView?: "channelList" | "chat";
+    onChannelSelect?: () => void;
+};
+
 export const getDirectMessagePeerId = (
     channel: ChannelDocument,
     currentUserId: string | null | undefined
@@ -39,11 +45,14 @@ export const buildDirectMessageLabel = (
     return displayName;
 };
 
-const Sidebar = () => {
+const Sidebar = ({
+    isMobileViewport = false,
+    mobileView = "channelList",
+    onChannelSelect,
+}: Props) => {
     const user = useAppSelector((state) => state.user.user);
     const currentChannel = useAppSelector((state) => state.channel);
     const theme = useAppSelector((state) => state.ui.theme);
-    const sidebarOpen = useAppSelector((state) => state.ui.sidebarOpen);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const { documents: channels, loading, error } = useCollection("channels");
@@ -96,8 +105,13 @@ const Sidebar = () => {
     return (
         <>
             <nav
-                className={`sidebar${sidebarOpen ? " sidebar--open" : ""}`}
+                className={`sidebar${isMobileViewport ? " sidebar--mobile" : ""}${
+                    isMobileViewport && mobileView === "chat"
+                        ? " sidebar--mobile-hidden"
+                        : ""
+                }`}
                 aria-label="チャンネル一覧"
+                aria-hidden={isMobileViewport && mobileView === "chat" ? true : undefined}
             >
                 <div className="sidebarRight">
                     <div className="sidebarTop">
@@ -149,6 +163,7 @@ const Sidebar = () => {
                                         markAsRead(currentChannelDocument ?? currentChannel.channelId);
                                         markAsRead(channel);
                                     }}
+                                    onSelect={onChannelSelect}
                                 />
                             ))}
                         </ul>
@@ -183,6 +198,7 @@ const Sidebar = () => {
                                         markAsRead(currentChannelDocument ?? currentChannel.channelId);
                                         markAsRead(channel);
                                     }}
+                                    onSelect={onChannelSelect}
                                 />
                             ))}
                         </ul>
