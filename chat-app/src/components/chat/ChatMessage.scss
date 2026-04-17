@@ -2,6 +2,7 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
+  min-width: 0;
   padding: 10px var(--content-padding-x) 14px;
   color: var(--color-text-primary);
   transition: background-color var(--duration-fast) var(--easing-standard);
@@ -23,6 +24,7 @@
 
     .messageActions {
       opacity: 1;
+      pointer-events: auto;
     }
   }
 
@@ -53,6 +55,7 @@
 
     p {
       margin-top: 6px;
+      overflow-wrap: anywhere;
       word-break: break-word;
       color: var(--color-text-secondary);
       text-shadow: var(--theme-body-text-shadow);
@@ -77,9 +80,8 @@
         margin: 2px 0 0;
         color: var(--color-text-muted);
         font-size: var(--font-size-sm);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
     }
 
@@ -225,6 +227,7 @@
     display: flex;
     gap: var(--space-1);
     opacity: 0;
+    pointer-events: none;
     position: absolute;
     right: var(--content-padding-x);
     top: 6px;
@@ -374,6 +377,8 @@
   // マークダウンレンダリング用スタイル
   .messageMarkdown {
     margin-top: var(--space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
     word-break: break-word;
     line-height: 1.75;
     color: var(--color-text-secondary);
@@ -403,6 +408,7 @@
       border-radius: 14px;
       border: 1px solid var(--color-border-default);
       padding: var(--space-3);
+      max-width: 100%;
       overflow-x: auto;
       margin: var(--space-2) 0;
 
@@ -672,6 +678,13 @@
   }
 }
 
+.message:focus-within {
+  .messageActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .messageLightbox {
   position: fixed;
   inset: 0;
@@ -755,6 +768,42 @@
   padding: 0 4px;
   border-radius: 6px;
   font-weight: var(--font-weight-medium);
+}
+
+@media (max-width: 767px) {
+  .message {
+    gap: 10px;
+    padding: 10px var(--space-3) 14px;
+
+    &::after {
+      left: calc(var(--space-3) + 50px);
+      right: var(--space-3);
+    }
+
+    .MuiAvatar-root {
+      width: 40px;
+      height: 40px;
+    }
+
+    .messageInfo {
+      max-width: 100%;
+      padding-right: 0;
+
+      h4 {
+        gap: 8px;
+      }
+    }
+
+    .messageActions {
+      right: var(--space-3);
+      top: 8px;
+      padding: 4px;
+    }
+
+    .messageAttachments .messageAttachmentImage {
+      max-width: min(100%, 280px);
+    }
+  }
 }
 
 @keyframes messageHighlight {

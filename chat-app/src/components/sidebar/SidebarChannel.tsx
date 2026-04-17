@@ -13,6 +13,7 @@ type Props = {
     label?: string;
     isUnread?: boolean;
     onBeforeNavigate?: () => void;
+    onSelect?: () => void;
 };
 
 const SidebarChannel = ({
@@ -21,6 +22,7 @@ const SidebarChannel = ({
     label,
     isUnread = false,
     onBeforeNavigate,
+    onSelect,
 }: Props) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
@@ -38,6 +40,7 @@ const SidebarChannel = ({
                 isDM,
             })
         );
+        onSelect?.();
         navigate(`/channels/${channel.id}`);
     };
 
