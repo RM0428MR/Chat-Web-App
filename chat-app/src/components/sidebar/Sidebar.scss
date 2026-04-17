@@ -347,8 +347,12 @@
     }
 
     .sidebarTop {
-      min-height: 64px;
-      padding: 0 var(--space-4);
+      min-height: calc(var(--header-height) + var(--safe-area-top));
+      padding:
+        max(var(--space-2), var(--safe-area-top))
+        calc(var(--space-4) + var(--safe-area-right))
+        0
+        calc(var(--space-4) + var(--safe-area-left));
 
       .serverIcon {
         width: 40px;
@@ -362,7 +366,11 @@
     }
 
     .sidebarChannels {
-      padding: var(--space-3) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom));
+      padding:
+        var(--space-3)
+        calc(var(--space-3) + var(--safe-area-right))
+        calc(var(--space-4) + var(--safe-area-bottom))
+        calc(var(--space-3) + var(--safe-area-left));
 
       .sidebarChannelsHeader {
         margin-top: 10px;
@@ -376,8 +384,15 @@
 
     .sidebarFooter {
       min-height: 84px;
-      margin: 8px 12px calc(12px + env(safe-area-inset-bottom));
-      padding: 18px var(--space-3) 12px;
+      margin:
+        8px
+        calc(12px + var(--safe-area-right))
+        8px
+        calc(12px + var(--safe-area-left));
+      padding:
+        18px
+        var(--space-3)
+        calc(12px + var(--safe-area-bottom));
       border-radius: 16px;
 
       &::before,

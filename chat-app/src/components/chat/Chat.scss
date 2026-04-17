@@ -459,15 +459,19 @@
     .chatFilePreview,
     .chatSendError,
     .chatUploadProgress {
-      margin-left: var(--space-3);
-      margin-right: var(--space-3);
+      margin-left: calc(var(--space-3) + var(--safe-area-left));
+      margin-right: calc(var(--space-3) + var(--safe-area-right));
       padding-left: 0;
       padding-right: 0;
     }
 
     .chatInput {
-      margin-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
-      padding: 10px 12px;
+      margin-bottom: var(--space-3);
+      padding:
+        10px
+        calc(12px + var(--safe-area-right))
+        calc(10px + var(--safe-area-bottom))
+        calc(12px + var(--safe-area-left));
       border-radius: 18px;
 
       .chatInputIcon,
