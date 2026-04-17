@@ -8,6 +8,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
+import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import {
     collection,
@@ -62,6 +63,7 @@ const Chat = () => {
     const [memberMap, setMemberMap] = useState<Record<string, boolean> | undefined>(undefined);
     const [channelIsPublic, setChannelIsPublic] = useState(false);
     const [pendingFiles, setPendingFiles] = useState<FileWithPreview[]>([]);
+    const [spoilerMode, setSpoilerMode] = useState(false);
     const [dragOver, setDragOver] = useState(false);
     const [replyTarget, setReplyTarget] = useState<MessageDocument | null>(null);
     const messageEndRef = useRef<HTMLDivElement>(null);
@@ -403,15 +405,19 @@ const Chat = () => {
         if (!trimmedMessage && pendingFiles.length === 0) return;
 
         // Upload files first if any
-        let attachments: { name: string; url: string; type: string; size: number }[] = [];
+        let attachments: { name: string; url: string; type: string; size: number; spoiler?: boolean }[] = [];
         if (pendingFiles.length > 0) {
             try {
                 attachments = await uploadFiles(channelId, pendingFiles);
+                if (spoilerMode) {
+                    attachments = attachments.map(a => ({ ...a, spoiler: true }));
+                }
                 // Clean up preview URLs
                 for (const f of pendingFiles) {
                     if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
                 }
                 setPendingFiles([]);
+                setSpoilerMode(false);
             } catch {
                 // error is set inside useFileUpload
                 return;
@@ -786,6 +792,17 @@ const Chat = () => {
                 >
                     <AddCircleOutlineIcon />
                 </button>
+                {pendingFiles.length > 0 && (
+                    <button
+                        className={`chatInputIcon chatSpoilerToggle${spoilerMode ? " chatSpoilerToggle--active" : ""}`}
+                        aria-label={spoilerMode ? "ネタバレモードを解除" : "ネタバレモードを有効にする"}
+                        aria-pressed={spoilerMode}
+                        type="button"
+                        onClick={() => setSpoilerMode((prev) => !prev)}
+                    >
+                        <VisibilityOffIcon />
+                    </button>
+                )}
                 <form onSubmit={sendMessage} aria-label="メッセージ送信" style={{ position: "relative" }}>
                     <MentionAutocomplete
                         users={users}
