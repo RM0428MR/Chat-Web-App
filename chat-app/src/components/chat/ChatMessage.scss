@@ -573,6 +573,48 @@
       }
     }
 
+    .messageAttachmentSpoiler {
+      position: relative;
+      cursor: pointer;
+
+      img {
+        filter: blur(20px);
+        transition: filter 0.3s ease;
+      }
+
+      &--revealed img {
+        filter: none;
+      }
+    }
+
+    .messageAttachmentSpoilerLabel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-medium);
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
+    .messageAttachmentSpoilerReveal {
+      background: none;
+      border: none;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      padding: 0;
+      font-size: inherit;
+      font-style: italic;
+
+      &:hover {
+        color: var(--color-text-primary);
+      }
+    }
+
     .messageAttachmentFile {
       display: inline-flex;
       align-items: center;
