@@ -25,7 +25,8 @@ GCLOUD := $(shell command -v gcloud 2>/dev/null)
 GSUTIL := $(shell command -v gsutil 2>/dev/null)
 
 # chat-app/.env から Storage バケット名を読み取る（未設定時は空）
-STORAGE_BUCKET := $(shell sed -n 's/^VITE_FIREBASE_STORAGE_BUCKET=//p' $(APP_DIR)/.env 2>/dev/null | head -n 1)
+# 引用符を取り除き、空白も trim してシェル注入を防ぐ
+STORAGE_BUCKET := $(shell sed -n 's/^VITE_FIREBASE_STORAGE_BUCKET=//p' $(APP_DIR)/.env 2>/dev/null | head -n 1 | tr -d '"'\''' | tr -d '[:space:]')
 
 # 依存インストール完了を示すセンチネルファイル
 # このファイルが package.json / pnpm-lock.yaml より古いと自動で pnpm install が走る
@@ -131,12 +132,13 @@ deploy-storage-cors: ## Storage バケットに CORS 設定を適用します（
 		echo "VITE_FIREBASE_STORAGE_BUCKET が chat-app/.env に見つかりません"; \
 		exit 1; \
 	fi
-	@if [ -n "$(GCLOUD)" ]; then \
-		echo "==> Storage CORS を gcloud で適用します: $(STORAGE_BUCKET)"; \
-		$(GCLOUD) storage buckets update gs://$(STORAGE_BUCKET) --cors-file=storage.cors.json; \
+	@BUCKET="$(STORAGE_BUCKET)"; \
+	if [ -n "$(GCLOUD)" ]; then \
+		echo "==> Storage CORS を gcloud で適用します: $$BUCKET"; \
+		"$(GCLOUD)" storage buckets update "gs://$$BUCKET" --cors-file=storage.cors.json; \
 	elif [ -n "$(GSUTIL)" ]; then \
-		echo "==> Storage CORS を gsutil で適用します: $(STORAGE_BUCKET)"; \
-		$(GSUTIL) cors set storage.cors.json gs://$(STORAGE_BUCKET); \
+		echo "==> Storage CORS を gsutil で適用します: $$BUCKET"; \
+		"$(GSUTIL)" cors set storage.cors.json "gs://$$BUCKET"; \
 	else \
 		echo "gcloud または gsutil が必要です"; \
 		exit 1; \
@@ -147,10 +149,11 @@ show-storage-cors: ## Storage バケットの CORS 設定を表示します（gc
 		echo "VITE_FIREBASE_STORAGE_BUCKET が chat-app/.env に見つかりません"; \
 		exit 1; \
 	fi
-	@if [ -n "$(GCLOUD)" ]; then \
-		$(GCLOUD) storage buckets describe gs://$(STORAGE_BUCKET) --format="default(cors_config)"; \
+	@BUCKET="$(STORAGE_BUCKET)"; \
+	if [ -n "$(GCLOUD)" ]; then \
+		"$(GCLOUD)" storage buckets describe "gs://$$BUCKET" --format="default(cors_config)"; \
 	elif [ -n "$(GSUTIL)" ]; then \
-		$(GSUTIL) cors get gs://$(STORAGE_BUCKET); \
+		"$(GSUTIL)" cors get "gs://$$BUCKET"; \
 	else \
 		echo "gcloud または gsutil が必要です"; \
 		exit 1; \
