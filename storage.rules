@@ -1,6 +1,33 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+
+    // Firestore の channels/{channelId} を参照してメンバーシップを確認する。
+    function isChannelMember(channelId) {
+      return request.auth != null
+             && firestore.exists(/databases/(default)/documents/channels/$(channelId))
+             && firestore.get(/databases/(default)/documents/channels/$(channelId)).data.members[request.auth.uid] == true;
+    }
+
+    function canReadChannelFile(channelId) {
+      return request.auth != null
+             && firestore.exists(/databases/(default)/documents/channels/$(channelId))
+             && (
+                  firestore.get(/databases/(default)/documents/channels/$(channelId)).data.members[request.auth.uid] == true
+                  || (
+                       firestore.get(/databases/(default)/documents/channels/$(channelId)).data.isPublic == true
+                       && firestore.get(/databases/(default)/documents/channels/$(channelId)).data.isDM != true
+                     )
+                );
+    }
+
+    // text/plain Content-Type の厳格マッチ (charset のみ許可)
+    function isPlainText(ct) {
+      return ct == 'text/plain'
+             || ct == 'text/plain;charset=utf-8'
+             || ct.matches('text/plain;\\s*charset=[-a-zA-Z0-9]+');
+    }
+
     // デフォルト拒否
     match /{allPaths=**} {
       allow read, write: if false;
@@ -8,29 +35,29 @@ service firebase.storage {
 
     // チャンネル添付ファイル（画像・PDF・テキスト）
     match /channels/{channelId}/attachments/{fileName} {
-      allow read: if request.auth != null;
+      allow read: if canReadChannelFile(channelId);
 
       // 書き込み条件:
-      // 1. 認証済み
+      // 1. 認証済み かつ チャンネルメンバー
       // 2. ファイルサイズ 10MB 以下
       // 3. Content-Type が許可形式のみ
-      allow write: if request.auth != null
+      allow write: if isChannelMember(channelId)
                    && request.resource.size < 10 * 1024 * 1024
                    && (request.resource.contentType.matches('image/(png|jpeg|gif|webp)')
                        || request.resource.contentType == 'application/pdf'
-                       || request.resource.contentType.matches('text/plain.*'));
+                       || isPlainText(request.resource.contentType));
     }
 
     // 長文メッセージのテキストファイル
     match /text-messages/{channelId}/{fileName} {
-      allow read: if request.auth != null;
+      allow read: if canReadChannelFile(channelId);
 
-      allow write: if request.auth != null
+      allow write: if isChannelMember(channelId)
                    && request.resource.size < 1 * 1024 * 1024
-                   && request.resource.contentType.matches('text/plain.*');
+                   && isPlainText(request.resource.contentType);
     }
 
-    // ユーザーアバター
+    // ユーザーアバター (公開プロフィール相当)
     match /users/{userId}/avatar/{fileName} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
