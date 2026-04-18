@@ -56,20 +56,22 @@ describe("messagePayload", () => {
         });
     });
 
-    it("builds a full delete payload that preserves the message shape", () => {
-        expect(buildDeletedMessagePayload(message, updatedAt)).toEqual({
-            text: message.text,
-            textFileUrl: message.textFileUrl,
+    it("wipes text / attachments / textFileUrl when building the delete payload (GDPR)", () => {
+        const payload = buildDeletedMessagePayload(message, updatedAt);
+        expect(payload).toMatchObject({
+            text: "",
             author: message.author,
             mentioned: message.mentioned,
             edited: message.edited,
             deleted: true,
             pinned: true,
             pinnedAt: createdAt,
-            attachments: message.attachments,
+            attachments: [],
             createdAt,
             updatedAt,
         });
+        // textFileUrl は deleteField() センチネルが入る
+        expect(payload.textFileUrl).toBeDefined();
     });
 
     it("builds a full pin payload that preserves the message shape", () => {

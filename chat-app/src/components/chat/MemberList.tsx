@@ -9,6 +9,7 @@ import useUsers from "../../hooks/useUsers";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { db } from "../../firebase";
 import { addToast } from "../../features/uiSlice";
+import { humanizeFirebaseError, reportError } from "../../utils/reportError";
 
 type Props = {
     channelId: string | null;
@@ -20,7 +21,7 @@ type Props = {
 const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
     const dispatch = useAppDispatch();
     const currentUser = useAppSelector((state) => state.user.user);
-    const { members, loading } = useChannelMembers(channelId, memberMap);
+    const { members, loading, error: membersError } = useChannelMembers(channelId, memberMap);
     const { users, loading: usersLoading } = useUsers();
     const [selectedUid, setSelectedUid] = useState("");
     const [inviting, setInviting] = useState(false);
@@ -47,7 +48,10 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
             return;
         }
         if (!selectedUid || !availableUsers.some((user) => user.uid === selectedUid)) {
-            setSelectedUid(availableUsers[0].uid);
+            const firstUser = availableUsers[0];
+            if (firstUser) {
+                setSelectedUid(firstUser.uid);
+            }
         }
     }, [availableUsers, selectedUid]);
 
@@ -78,8 +82,9 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
                 })
             );
             setSelectedUid("");
-        } catch {
-            setInviteError("招待に失敗しました。もう一度お試しください。");
+        } catch (err) {
+            reportError(err, "MemberList.handleInvite", { channelId, selectedUid });
+            setInviteError(humanizeFirebaseError(err));
         } finally {
             setInviting(false);
         }
@@ -108,6 +113,12 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
                 {!loading && members.length === 0 && (
                     <p className="memberListEmpty">
                         メンバーがいません
+                    </p>
+                )}
+
+                {membersError && (
+                    <p className="memberListEmpty" role="alert">
+                        {membersError}
                     </p>
                 )}
 

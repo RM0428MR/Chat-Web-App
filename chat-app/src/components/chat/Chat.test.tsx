@@ -5,7 +5,6 @@ import {
     doc,
     getDoc,
     onSnapshot,
-    serverTimestamp,
     setDoc,
     updateDoc,
 } from "firebase/firestore";
@@ -19,13 +18,11 @@ const setInputTextMock = vi.fn();
 const mockState = {
     channel: {
         channelId: "channel-1",
-        channelName: "general",
-        isDM: false,
     },
     user: {
         user: {
             uid: "user-1",
-            photo: null,
+            photoUrl: null,
             email: "user@example.com",
             displayName: "Test User",
         },
@@ -56,6 +53,27 @@ vi.mock("../../hooks/useSubCollection", () => ({
         loadMore: vi.fn(),
         hasMore: false,
         loadingMore: false,
+    }),
+}));
+
+vi.mock("../../hooks/useChannels", () => ({
+    default: () => ({
+        documents: [
+            {
+                id: "channel-1",
+                channelName: "general",
+                description: "",
+                createdBy: "owner-1",
+                members: { "owner-1": true, "user-1": true },
+                archived: false,
+                isPublic: true,
+                isDM: false,
+                createdAt: null,
+                lastMessageAt: null,
+            },
+        ],
+        loading: false,
+        error: null,
     }),
 }));
 

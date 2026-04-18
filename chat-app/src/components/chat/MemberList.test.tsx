@@ -12,7 +12,7 @@ vi.mock("../../app/hooks", () => ({
         user: {
             user: {
                 uid: string;
-                photo: string | null;
+                photoUrl: string | null;
                 email: string | null;
                 displayName: string | null;
             };
@@ -22,7 +22,7 @@ vi.mock("../../app/hooks", () => ({
             user: {
                 user: {
                     uid: "user-1",
-                    photo: null,
+                    photoUrl: null,
                     email: "user@example.com",
                     displayName: "Test User",
                 },
