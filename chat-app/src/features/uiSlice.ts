@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { UIState, ThemeMode, Toast } from "../Types";
+import { UIState, ThemeMode, Toast, ToastId, asToastId } from "../Types";
 
 const getInitialTheme = (): ThemeMode => {
     const stored = localStorage.getItem("theme");
@@ -15,6 +15,9 @@ const initialState: UIState = {
     toasts: [],
     createChannelModalOpen: false,
 };
+
+const createToastId = (): ToastId =>
+    asToastId(Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 export const uiSlice = createSlice({
     name: "ui",
@@ -37,14 +40,21 @@ export const uiSlice = createSlice({
         setCreateChannelModalOpen: (state, action: PayloadAction<boolean>) => {
             state.createChannelModalOpen = action.payload;
         },
-        addToast: (state, action: PayloadAction<Omit<Toast, "id">>) => {
-            const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-            state.toasts.push({ ...action.payload, id });
-            if (state.toasts.length > 3) {
-                state.toasts.shift();
-            }
+        addToast: {
+            reducer: (state, action: PayloadAction<Toast>) => {
+                state.toasts.push(action.payload);
+                if (state.toasts.length > 3) {
+                    state.toasts.shift();
+                }
+            },
+            prepare: (payload: Omit<Toast, "id">) => ({
+                payload: {
+                    ...payload,
+                    id: createToastId(),
+                },
+            }),
         },
-        removeToast: (state, action: PayloadAction<string>) => {
+        removeToast: (state, action: PayloadAction<ToastId>) => {
             state.toasts = state.toasts.filter((t) => t.id !== action.payload);
         },
     },

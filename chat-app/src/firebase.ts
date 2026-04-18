@@ -47,8 +47,6 @@ if (missingKeys.length === 0) {
     // モバイル (iOS Safari / Chrome / Firefox) では sessionStorage が
     // ITP / ストレージ分割の影響で redirect の往復中に失われやすい。
     // indexedDB を最優先にし、利用不可な環境でも段階的にフォールバックする。
-    // popupRedirectResolver を明示して、signInWithPopup / signInWithRedirect /
-    // getRedirectResult 全てで同じ resolver を使わせる。
     try {
         _auth = initializeAuth(app, {
             persistence: [
@@ -59,8 +57,15 @@ if (missingKeys.length === 0) {
             popupRedirectResolver: browserPopupRedirectResolver,
         });
     } catch (err) {
-        // jsdom のようにストレージクラスを解決できない環境、あるいは既に
-        // getAuth 経由で初期化済みの場合は既存の Auth インスタンスを再利用する。
+        // jsdom など Storage クラスを解決できない環境、あるいは既に getAuth
+        // 経由で初期化済みのケースのみ fallback する。それ以外は握りつぶさない。
+        const shouldFallback =
+            typeof indexedDB === "undefined" ||
+            (err instanceof Error &&
+                /already|initialized|storage/i.test(err.message));
+        if (!shouldFallback) {
+            throw err;
+        }
         console.warn("initializeAuth に失敗したため getAuth にフォールバックします:", err);
         _auth = getAuth(app);
     }
@@ -70,24 +75,39 @@ if (missingKeys.length === 0) {
     // Emulator 接続（VITE_USE_EMULATORS=true の場合のみ）
     if (import.meta.env.VITE_USE_EMULATORS === "true") {
         connectAuthEmulator(_auth, "http://localhost:9099", { disableWarnings: true });
-        connectFirestoreEmulator(_db, "localhost", 8088);
+        connectFirestoreEmulator(_db, "localhost", 8080);
         connectStorageEmulator(_storage, "localhost", 9199);
         console.info("🔧 Firebase Emulators に接続しました");
     }
 
     // App Check — reCAPTCHA Enterprise
     const recaptchaKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_KEY;
+    const appCheckDebug = import.meta.env.VITE_APPCHECK_DEBUG === "true";
     if (recaptchaKey) {
         _appCheck = initializeAppCheck(app, {
             provider: new ReCaptchaEnterpriseProvider(recaptchaKey),
             isTokenAutoRefreshEnabled: true,
         });
-    } else if (import.meta.env.MODE === "development") {
-        // ローカル開発時はデバッグトークンを使用
-        // @ts-expect-error — App Check debug token for local development
-        // eslint-disable-next-line no-restricted-globals
-        self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    } else if (import.meta.env.DEV === true && appCheckDebug) {
+        // 明示的な opt-in (VITE_APPCHECK_DEBUG=true) かつ dev ビルドのみ。
+        // 本番ビルドでは絶対に有効化しない。
+        if (typeof window !== "undefined") {
+            window.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+            console.info(
+                "⚠️ App Check デバッグトークンを有効化しました (VITE_APPCHECK_DEBUG=true)。" +
+                " 本番ビルドでは使用しないでください。"
+            );
+        }
+    } else if (!recaptchaKey && import.meta.env.PROD === true) {
+        console.error(
+            "VITE_RECAPTCHA_ENTERPRISE_KEY が未設定です。本番ビルドでは App Check を必ず有効化してください。"
+        );
     }
+} else if (import.meta.env.PROD === true) {
+    // 本番ビルドで env が欠落しているのは事故なので明示エラー。
+    console.error(
+        `Firebase の初期化に失敗しました (production build)。不足している環境変数: ${missingKeys.join(", ")}`
+    );
 } else {
     console.error(
         `Firebase の初期化をスキップしました。不足している環境変数: ${missingKeys.join(", ")}\n` +
@@ -98,9 +118,47 @@ if (missingKeys.length === 0) {
 export const isFirebaseConfigured = (): boolean => missingKeys.length === 0;
 export const getMissingFirebaseKeys = (): readonly string[] => missingKeys;
 
-export const auth = _auth as Auth;
-export const db = _db as Firestore;
-export const storage = _storage as FirebaseStorage;
+/**
+ * 未初期化の Firebase サービスにアクセスした場合に例外を投げる Proxy。
+ * `as Auth` による null キャストを廃止して、`isFirebaseConfigured()` ガードを
+ * 通り抜けた場合にも silent TypeError ではなく明確なエラーで失敗させる。
+ */
+const createLazyFirebaseProxy = <T extends object>(
+    getInstance: () => T | null,
+    name: string,
+): T => {
+    return new Proxy({} as T, {
+        get(_target, prop, receiver) {
+            const instance = getInstance();
+            if (instance === null) {
+                throw new Error(
+                    `Firebase ${name} is not initialized. ` +
+                    `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
+                );
+            }
+            const value = Reflect.get(instance as object, prop, receiver);
+            return typeof value === "function" ? value.bind(instance) : value;
+        },
+        set(_target, prop, value, receiver) {
+            const instance = getInstance();
+            if (instance === null) {
+                throw new Error(
+                    `Firebase ${name} is not initialized. ` +
+                    `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
+                );
+            }
+            return Reflect.set(instance as object, prop, value, receiver);
+        },
+        has(_target, prop) {
+            const instance = getInstance();
+            return instance !== null && prop in (instance as object);
+        },
+    });
+};
+
+export const auth: Auth = createLazyFirebaseProxy(() => _auth, "Auth");
+export const db: Firestore = createLazyFirebaseProxy(() => _db, "Firestore");
+export const storage: FirebaseStorage = createLazyFirebaseProxy(() => _storage, "Storage");
 export const appCheck = _appCheck;
 
 export const provider = new GoogleAuthProvider();
