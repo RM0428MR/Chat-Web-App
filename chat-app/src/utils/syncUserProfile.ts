@@ -22,21 +22,26 @@ export const syncUserProfile = async ({
 }: SyncUserProfileInput): Promise<void> => {
     const trimmedName = displayName?.trim() || FALLBACK_DISPLAY_NAME;
     const userRef = doc(db, "users", uid);
+    const publicProfileRef = doc(db, "publicProfiles", uid);
     const existingUser = await getDoc(userRef);
+    const nextProfileData = {
+        displayName: trimmedName,
+        photoUrl: photoUrl ?? null,
+        updatedAt: serverTimestamp(),
+    };
 
     if (existingUser.exists()) {
-        await updateDoc(userRef, {
-            displayName: trimmedName,
-            photoUrl: photoUrl ?? null,
-            updatedAt: serverTimestamp(),
-        });
+        await updateDoc(userRef, nextProfileData);
+        await setDoc(publicProfileRef, nextProfileData, { merge: true });
         return;
     }
 
-    await setDoc(userRef, {
+    const initialProfileData = {
         displayName: trimmedName,
         photoUrl: photoUrl ?? null,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-    });
+    };
+    await setDoc(userRef, initialProfileData);
+    await setDoc(publicProfileRef, initialProfileData);
 };
