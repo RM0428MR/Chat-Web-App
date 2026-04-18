@@ -9,7 +9,7 @@ const mockState = {
     user: {
         user: {
             uid: "user-1",
-            photo: null,
+            photoUrl: null,
             email: "user@example.com",
             displayName: "Test User",
         },
@@ -134,5 +134,23 @@ describe("ChatMessage", () => {
         );
 
         expect(screen.getByText("このメッセージは削除されました")).toBeInTheDocument();
+    });
+
+    it("highlights mentions without swallowing trailing punctuation", () => {
+        const { container } = render(
+            <ChatMessage
+                message={createMessage({ text: "こんにちは @hanako. よろしく" })}
+                isOwn={false}
+                onEdit={vi.fn()}
+                onDelete={vi.fn()}
+                onPin={vi.fn()}
+                onReply={vi.fn()}
+            />
+        );
+
+        const mention = screen.getByText("@hanako");
+        expect(mention).toHaveClass("mention");
+        expect(container).toHaveTextContent("こんにちは @hanako. よろしく");
+        expect(screen.queryByText("@hanako.")).not.toBeInTheDocument();
     });
 });

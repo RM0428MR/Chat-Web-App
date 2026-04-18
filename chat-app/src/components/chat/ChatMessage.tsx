@@ -1,4 +1,4 @@
-import { memo, useState, useCallback, useMemo, type ReactNode } from "react";
+import { memo, useState, useCallback, useMemo, useRef, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
@@ -19,42 +19,21 @@ import { MessageDocument } from "../../Types";
 import { storage } from "../../firebase";
 import ReactionPicker from "./ReactionPicker";
 import ReactionBar from "./ReactionBar";
+import MentionText from "./MentionText";
 import useReactions from "../../hooks/useReactions";
 import { useAppSelector } from "../../app/hooks";
+import { reportError } from "../../utils/reportError";
+import { formatFileSize } from "../../utils/formatFileSize";
+import { triggerDownload } from "../../utils/triggerDownload";
+import Modal from "../modal/Modal";
 
-const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
-
-/**
- * Splits a text string into segments, wrapping @mentions in highlighted spans.
- * Matches @displayName patterns (word boundary after @, continues until whitespace).
- */
-const highlightMentions = (text: string): ReactNode[] => {
-    const mentionRegex = /@(\S+)/g;
-    const parts: ReactNode[] = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-
-    while ((match = mentionRegex.exec(text)) !== null) {
-        if (match.index > lastIndex) {
-            parts.push(text.slice(lastIndex, match.index));
-        }
-        parts.push(
-            <span key={match.index} className="mention">
-                {match[0]}
-            </span>
-        );
-        lastIndex = match.index + match[0].length;
+const isSafeAttachmentUrl = (url: string) => {
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === "https:";
+    } catch {
+        return false;
     }
-
-    if (lastIndex < text.length) {
-        parts.push(text.slice(lastIndex));
-    }
-
-    return parts.length > 0 ? parts : [text];
 };
 
 type Props = {
@@ -75,40 +54,28 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
     const [fullText, setFullText] = useState<string | null>(null);
     const [fullTextLoading, setFullTextLoading] = useState(false);
     const [textFileContent, setTextFileContent] = useState<string | null>(null);
+    const [textFileModalOpen, setTextFileModalOpen] = useState(false);
     const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(new Set());
     const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const lightboxImageRef = useRef<HTMLImageElement>(null);
     const channelId = useAppSelector((state) => state.channel.channelId);
     const user = useAppSelector((state) => state.user.user);
-    const { reactions, toggleReaction } = useReactions(channelId, doc.id);
+    const { reactions, toggleReaction } = useReactions(channelId, doc.id, doc.reactions);
 
     const markdownComponents = useMemo(() => ({
-        // Open links in new tab
         a: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { children?: ReactNode }) => (
             <a {...props} target="_blank" rel="noopener noreferrer">
                 {children}
             </a>
         ),
-        // Highlight @mentions in text nodes
         p: ({ children, ...props }: React.HTMLAttributes<HTMLParagraphElement> & { children?: ReactNode }) => (
             <p {...props}>
-                {Array.isArray(children)
-                    ? children.map((child, i) =>
-                        typeof child === "string" ? <span key={i}>{highlightMentions(child)}</span> : child
-                    )
-                    : typeof children === "string"
-                        ? highlightMentions(children)
-                        : children}
+                <MentionText>{children}</MentionText>
             </p>
         ),
         li: ({ children, ...props }: React.LiHTMLAttributes<HTMLLIElement> & { children?: ReactNode }) => (
             <li {...props}>
-                {Array.isArray(children)
-                    ? children.map((child, i) =>
-                        typeof child === "string" ? <span key={i}>{highlightMentions(child)}</span> : child
-                    )
-                    : typeof children === "string"
-                        ? highlightMentions(children)
-                        : children}
+                <MentionText>{children}</MentionText>
             </li>
         ),
     }), []);
@@ -122,16 +89,23 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
         : undefined;
 
     const getFileBlob = useCallback(async (url: string) => {
+        if (!isSafeAttachmentUrl(url)) {
+            throw new Error("invalid attachment url");
+        }
         try {
             return await getBlob(storageRef(storage, url));
-        } catch {
+        } catch (err) {
+            reportError(err, "ChatMessage.getFileBlob.storage", {
+                messageId: doc.id,
+                url,
+            });
             const res = await fetch(url);
             if (!res.ok) {
                 throw new Error(`failed to fetch file: ${res.status}`);
             }
             return res.blob();
         }
-    }, []);
+    }, [doc.id]);
 
     const fetchTextContent = useCallback(async (url: string) => {
         const blob = await getFileBlob(url);
@@ -144,7 +118,11 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
         try {
             const text = await fetchTextContent(doc.textFileUrl);
             setFullText(text);
-        } catch {
+        } catch (err) {
+            reportError(err, "ChatMessage.fetchFullText", {
+                messageId: doc.id,
+                textFileUrl: doc.textFileUrl,
+            });
             setFullText("全文の取得に失敗しました。");
         } finally {
             setFullTextLoading(false);
@@ -162,14 +140,20 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
         if (!doc.textFileUrl) return;
         if (textFileContent !== null) {
             setLightboxUrl(null);
-            setTextFileContent(textFileContent);
+            setTextFileModalOpen(true);
             return;
         }
         try {
             const text = await fetchTextContent(doc.textFileUrl);
             setTextFileContent(text);
-        } catch {
+            setTextFileModalOpen(true);
+        } catch (err) {
+            reportError(err, "ChatMessage.handleViewTextFile", {
+                messageId: doc.id,
+                textFileUrl: doc.textFileUrl,
+            });
             setTextFileContent("ファイルの取得に失敗しました。");
+            setTextFileModalOpen(true);
         }
     }, [doc.textFileUrl, fetchTextContent, textFileContent]);
 
@@ -177,24 +161,19 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
         try {
             const blob = await getFileBlob(url);
             const blobUrl = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = blobUrl;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(blobUrl);
-        } catch {
-            const a = document.createElement("a");
-            a.href = url;
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
+            triggerDownload(blobUrl, filename, { revokeAfter: true });
+        } catch (err) {
+            reportError(err, "ChatMessage.handleDownload", {
+                messageId: doc.id,
+                filename,
+                url,
+            });
+            if (!isSafeAttachmentUrl(url)) {
+                return;
+            }
+            triggerDownload(url, filename, { openInNewTab: true });
         }
-    }, [getFileBlob]);
+    }, [doc.id, getFileBlob]);
 
     const handleEditSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -227,7 +206,11 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
             const nextText = fullText ?? await fetchTextContent(doc.textFileUrl);
             setFullText(nextText);
             setEditText(nextText);
-        } catch {
+        } catch (err) {
+            reportError(err, "ChatMessage.handleStartEditing", {
+                messageId: doc.id,
+                textFileUrl: doc.textFileUrl,
+            });
             setEditText(doc.text);
         } finally {
             setEditLoading(false);
@@ -267,7 +250,9 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
                             onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey) {
+                                const isComposing =
+                                    e.nativeEvent.isComposing || e.keyCode === 229;
+                                if (e.key === "Enter" && !e.shiftKey && !isComposing) {
                                     e.preventDefault();
                                     handleEditSubmit(e);
                                 }
@@ -359,7 +344,10 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                                         <button
                                             type="button"
                                             className="messageTextFileIconButton"
-                                            onClick={() => handleDownload(doc.textFileUrl, "message.txt")}
+                                            onClick={() => {
+                                                if (!doc.textFileUrl) return;
+                                                handleDownload(doc.textFileUrl, "message.txt");
+                                            }}
                                             aria-label="message.txt をダウンロード"
                                             title="ダウンロード"
                                         >
@@ -385,9 +373,13 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                         {doc.attachments.map((att, i) => {
                             const isSpoiler = att.spoiler === true;
                             const isRevealed = revealedSpoilers.has(i);
+                            const hasSafeUrl = isSafeAttachmentUrl(att.url);
 
                             if (att.type.startsWith("image/")) {
                                 const handleImageClick = () => {
+                                    if (!hasSafeUrl) {
+                                        return;
+                                    }
                                     if (isSpoiler && !isRevealed) {
                                         setRevealedSpoilers((prev) => new Set(prev).add(i));
                                     } else {
@@ -402,8 +394,15 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                                             className={`messageAttachmentImage${isSpoiler ? ` messageAttachmentSpoiler${isRevealed ? " messageAttachmentSpoiler--revealed" : ""}` : ""}`}
                                             onClick={handleImageClick}
                                             aria-label={isSpoiler && !isRevealed ? `${att.name} (ネタバレ - クリックで表示)` : `${att.name} を拡大表示`}
+                                            disabled={!hasSafeUrl}
                                         >
-                                            <img src={att.url} alt={att.name} />
+                                            {hasSafeUrl ? (
+                                                <img src={att.url} alt={att.name} />
+                                            ) : (
+                                                <span className="messageAttachmentSpoilerLabel">
+                                                    無効な添付 URL
+                                                </span>
+                                            )}
                                             {isSpoiler && !isRevealed && (
                                                 <span className="messageAttachmentSpoilerLabel">
                                                     ネタバレ注意
@@ -415,6 +414,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                                             className="messageAttachmentDownload"
                                             onClick={() => handleDownload(att.url, att.name)}
                                             aria-label={`${att.name} をダウンロード`}
+                                            disabled={!hasSafeUrl}
                                         >
                                             <DownloadIcon fontSize="small" />
                                         </button>
@@ -444,6 +444,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                                         className="messageAttachmentDownload"
                                         onClick={() => handleDownload(att.url, att.name)}
                                         aria-label={`${att.name} をダウンロード`}
+                                        disabled={!hasSafeUrl}
                                     >
                                         <DownloadIcon fontSize="small" />
                                     </button>
@@ -524,48 +525,31 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                     )}
                 </div>
             )}
-            {lightboxUrl && (
-                <div
-                    className="messageLightbox"
-                    onClick={() => setLightboxUrl(null)}
-                    role="dialog"
-                    aria-label="画像プレビュー"
-                >
+            <Modal
+                open={lightboxUrl !== null}
+                title="画像プレビュー"
+                onClose={() => setLightboxUrl(null)}
+                initialFocusRef={lightboxImageRef}
+                size="xl"
+            >
+                {lightboxUrl && (
                     <img
+                        ref={lightboxImageRef}
                         src={lightboxUrl}
                         alt="拡大画像"
-                        onClick={(e) => e.stopPropagation()}
+                        tabIndex={-1}
+                        className="messageLightboxImage"
                     />
-                </div>
-            )}
-            {textFileContent !== null && (
-                <div
-                    className="messageLightbox"
-                    onClick={() => setTextFileContent(null)}
-                    role="dialog"
-                    aria-label="テキストファイル表示"
-                >
-                    <div
-                        className="messageTextFileModal"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="messageTextFileModalHeader">
-                            <DescriptionIcon fontSize="small" />
-                            <span>message.txt</span>
-                            <button
-                                type="button"
-                                onClick={() => setTextFileContent(null)}
-                                aria-label="閉じる"
-                            >
-                                &times;
-                            </button>
-                        </div>
-                        <div className="messageTextFileModalBody">
-                            <pre>{textFileContent}</pre>
-                        </div>
-                    </div>
-                </div>
-            )}
+                )}
+            </Modal>
+            <Modal
+                open={textFileModalOpen}
+                title="message.txt"
+                onClose={() => setTextFileModalOpen(false)}
+                size="lg"
+            >
+                <pre className="messageTextFileModalBody">{textFileContent ?? ""}</pre>
+            </Modal>
         </article>
     );
 });
