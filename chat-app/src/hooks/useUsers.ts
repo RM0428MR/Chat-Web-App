@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
+import { reportError } from "../utils/reportError";
 
 export interface UserInfo {
     uid: string;
@@ -20,7 +21,7 @@ const useUsers = () => {
             return;
         }
 
-        const q = query(collection(db, "users"), orderBy("displayName"));
+        const q = query(collection(db, "publicProfiles"), orderBy("displayName"));
         const unsubscribe = onSnapshot(
             q,
             (snapshot) => {
@@ -39,7 +40,9 @@ const useUsers = () => {
                 setLoading(false);
             },
             (error) => {
-                console.error("ユーザー一覧の取得に失敗:", error);
+                reportError(error, "useUsers.onSnapshot", {
+                    currentUserId: currentUser?.uid ?? null,
+                });
                 setLoading(false);
             }
         );

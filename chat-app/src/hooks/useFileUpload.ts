@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../firebase";
 import { Attachment } from "../Types";
+import { reportError } from "../utils/reportError";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_FILES = 5;
@@ -129,7 +130,10 @@ const useFileUpload = (): UseFileUploadReturn => {
                 setProgress(100);
                 return attachments;
             } catch (err) {
-                console.error("ファイルアップロードに失敗:", err);
+                reportError(err, "useFileUpload.uploadFiles", {
+                    channelId,
+                    fileCount: files.length,
+                });
                 setError("ファイルのアップロードに失敗しました。");
                 throw err;
             } finally {
