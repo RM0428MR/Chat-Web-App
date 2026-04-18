@@ -1,13 +1,9 @@
-import { useEffect, useState, useCallback } from "react";
-import {
-    collection,
-    doc,
-    onSnapshot,
-    setDoc,
-    deleteDoc,
-} from "firebase/firestore";
+import { useMemo, useCallback } from "react";
+import { arrayRemove, arrayUnion, doc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
-import { useAppSelector } from "../app/hooks";
+import { useAppDispatch, useAppSelector } from "../app/hooks";
+import { addToast } from "../features/uiSlice";
+import { humanizeFirebaseError, reportError } from "../utils/reportError";
 import type { Reaction } from "../components/chat/ReactionBar";
 
 interface UseReactionsResult {
@@ -15,69 +11,65 @@ interface UseReactionsResult {
     toggleReaction: (emoji: string) => void;
 }
 
-const useReactions = (channelId: string | null, messageId: string): UseReactionsResult => {
-    const [reactionsMap, setReactionsMap] = useState<Map<string, string[]>>(new Map());
+/**
+ * メッセージドキュメントに埋め込まれた reactions (`{[uid]: emoji[]}`) を
+ * ReactionBar 向けの `{emoji, userIds[]}[]` に変換し、toggle を提供する。
+ * 個別 reactions サブコレクションを廃止することで N+1 リスナーを解消する。
+ */
+const useReactions = (
+    channelId: string | null,
+    messageId: string,
+    messageReactions: Record<string, string[]> | undefined,
+): UseReactionsResult => {
     const user = useAppSelector((state) => state.user.user);
+    const dispatch = useAppDispatch();
 
-    useEffect(() => {
-        if (!channelId) return;
-
-        const reactionsRef = collection(
-            db,
-            "channels",
-            channelId,
-            "messages",
-            messageId,
-            "reactions"
-        );
-
-        const unsubscribe = onSnapshot(reactionsRef, (snapshot) => {
-            const map = new Map<string, string[]>();
-            snapshot.docs.forEach((d) => {
-                const data = d.data() as { emoji: string; uid: string };
-                const existing = map.get(data.emoji) ?? [];
-                existing.push(data.uid);
-                map.set(data.emoji, existing);
-            });
-            setReactionsMap(map);
-        });
-
-        return unsubscribe;
-    }, [channelId, messageId]);
+    const reactions: Reaction[] = useMemo(() => {
+        if (!messageReactions) return [];
+        const byEmoji = new Map<string, string[]>();
+        for (const [uid, emojis] of Object.entries(messageReactions)) {
+            if (!Array.isArray(emojis)) continue;
+            for (const emoji of emojis) {
+                const list = byEmoji.get(emoji) ?? [];
+                list.push(uid);
+                byEmoji.set(emoji, list);
+            }
+        }
+        return Array.from(byEmoji.entries()).map(([emoji, userIds]) => ({
+            emoji,
+            userIds,
+        }));
+    }, [messageReactions]);
 
     const toggleReaction = useCallback(
         async (emoji: string) => {
             if (!channelId || !user) return;
 
-            const reactionDocId = `${user.uid}_${emoji}`;
-            const reactionRef = doc(
-                db,
-                "channels",
-                channelId,
-                "messages",
-                messageId,
-                "reactions",
-                reactionDocId
-            );
+            const hasReacted = messageReactions?.[user.uid]?.includes(emoji) ?? false;
+            const messageRef = doc(db, "channels", channelId, "messages", messageId);
 
-            const currentUsers = reactionsMap.get(emoji) ?? [];
-            const hasReacted = currentUsers.includes(user.uid);
-
-            if (hasReacted) {
-                await deleteDoc(reactionRef);
-            } else {
-                await setDoc(reactionRef, {
+            try {
+                await updateDoc(messageRef, {
+                    [`reactions.${user.uid}`]: hasReacted
+                        ? arrayRemove(emoji)
+                        : arrayUnion(emoji),
+                });
+            } catch (err) {
+                reportError(err, "useReactions.toggleReaction", {
+                    channelId,
+                    messageId,
                     emoji,
                     uid: user.uid,
-                    displayName: user.displayName,
                 });
+                dispatch(
+                    addToast({
+                        kind: "error",
+                        message: humanizeFirebaseError(err),
+                    }),
+                );
             }
         },
-        [channelId, messageId, user, reactionsMap]
-    );
-
-    const reactions: Reaction[] = Array.from(reactionsMap.entries()).map(
-        ([emoji, userIds]) => ({ emoji, userIds })
+        [channelId, messageId, messageReactions, user, dispatch],
     );
 
     return { reactions, toggleReaction };

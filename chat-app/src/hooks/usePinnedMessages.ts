@@ -8,7 +8,9 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
-import { Author, MessageDocument } from "../Types";
+import { MessageDocument } from "../Types";
+import { parseAuthor } from "../utils/parseAuthor";
+import { reportError } from "../utils/reportError";
 
 interface UsePinnedMessagesResult {
     pinnedMessages: MessageDocument[];
@@ -51,37 +53,15 @@ const usePinnedMessages = (): UsePinnedMessagesResult => {
                         pinnedAt?: Timestamp | null;
                         text?: string;
                         message?: string;
-                        author?: Author | null;
-                        user?: {
-                            uid?: string;
-                            displayName?: string;
-                            photo?: string;
-                            photoUrl?: string;
-                        } | null;
+                        author?: unknown;
+                        user?: unknown;
                         mentioned?: string[];
                         edited?: boolean;
                         deleted?: boolean;
                         pinned?: boolean;
                     };
 
-                    let author: Author;
-                    if (data.author) {
-                        author = data.author;
-                    } else if (data.user) {
-                        author = {
-                            uid: data.user.uid ?? "",
-                            displayName:
-                                data.user.displayName ?? "不明なユーザー",
-                            photoUrl:
-                                data.user.photoUrl ?? data.user.photo ?? null,
-                        };
-                    } else {
-                        author = {
-                            uid: "",
-                            displayName: "不明なユーザー",
-                            photoUrl: null,
-                        };
-                    }
+                    const author = parseAuthor(data.author ?? data.user);
 
                     return {
                         id: doc.id,
@@ -108,7 +88,7 @@ const usePinnedMessages = (): UsePinnedMessagesResult => {
                 setLoading(false);
             },
             (err) => {
-                console.error("ピン留めメッセージの取得に失敗:", err);
+                reportError(err, "usePinnedMessages.onSnapshot", { channelId });
                 setLoading(false);
             }
         );
