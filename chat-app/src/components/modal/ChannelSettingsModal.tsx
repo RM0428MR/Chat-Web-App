@@ -7,6 +7,7 @@ import { addToast } from "../../features/uiSlice";
 import { setChannelInfo } from "../../features/channelSlice";
 import { ChannelDocument } from "../../Types";
 import Modal from "./Modal";
+import { humanizeFirebaseError, reportError } from "../../utils/reportError";
 
 type Props = {
     open: boolean;
@@ -59,8 +60,9 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
             });
             dispatch(addToast({ kind: "success", message: "チャンネル設定を保存しました" }));
             onClose();
-        } catch {
-            setError("保存に失敗しました。もう一度お試しください。");
+        } catch (err) {
+            reportError(err, "ChannelSettingsModal.save", { channelId: channel.id });
+            setError(humanizeFirebaseError(err));
         } finally {
             setSaving(false);
         }
@@ -75,12 +77,13 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
         setError("");
         try {
             await deleteDoc(doc(db, "channels", channel.id));
-            dispatch(setChannelInfo({ channelId: "", channelName: "" }));
+            dispatch(setChannelInfo({ channelId: null }));
             dispatch(addToast({ kind: "success", message: "チャンネルを削除しました" }));
             onClose();
             navigate("/");
-        } catch {
-            setError("削除に失敗しました。もう一度お試しください。");
+        } catch (err) {
+            reportError(err, "ChannelSettingsModal.delete", { channelId: channel.id });
+            setError(humanizeFirebaseError(err));
         } finally {
             setDeleting(false);
         }
@@ -89,7 +92,7 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
     return (
         <Modal open={open} title="チャンネル設定" onClose={onClose}>
             <div className="channelSettingsForm">
-                <div style={{ marginBottom: "var(--space-4)" }}>
+                <div className="u-mb-4">
                     <label htmlFor="channel-name">チャンネル名</label>
                     <input
                         id="channel-name"
@@ -100,7 +103,7 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
                         required
                     />
                 </div>
-                <div style={{ marginBottom: "var(--space-4)" }}>
+                <div className="u-mb-4">
                     <label htmlFor="channel-description">説明</label>
                     <textarea
                         id="channel-description"
