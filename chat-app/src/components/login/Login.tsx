@@ -8,6 +8,7 @@ import {
     signInWithRedirect,
 } from "firebase/auth";
 import { auth, provider } from "../../firebase";
+import { reportError } from "../../utils/reportError";
 
 type FirebaseLikeError = { code?: string; message?: string };
 
@@ -35,25 +36,38 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
+        // StrictMode で effect が 2 回走るため、unmount 後に setError しないよう
+        // cancel フラグでガードする。
+        let cancelled = false;
         // redirect 経由でログインが完了した場合の結果を受け取る。
         // resolver を明示することで、firebase.ts 側の initializeAuth と同じ
         // popupRedirectResolver が使われ、モバイルでの state 復元失敗を最小化する。
-        getRedirectResult(auth, browserPopupRedirectResolver).catch((err: FirebaseLikeError) => {
-            if (err.code === "auth/popup-closed-by-user") return;
+        getRedirectResult(auth, browserPopupRedirectResolver)
+            .then((credential) => {
+                if (cancelled || !credential) return;
+                // onAuthStateChanged が反応してナビゲートされるまでローディング表示する。
+                setLoading(true);
+            })
+            .catch((err: FirebaseLikeError) => {
+                if (cancelled) return;
+                if (err.code === "auth/popup-closed-by-user") return;
 
-            if (isMissingInitialStateError(err) || isStorageUnsupportedError(err)) {
-                // sessionStorage / 3rd-party storage が失われていて初期 state が復元できない。
-                // ユーザーにはそのまま再ログインを促す（新規登録・ログインどちらも復帰可能）。
-                console.warn("リダイレクト state を復元できませんでした:", err);
-                setError(
-                    "セッション情報を復元できませんでした。もう一度「Google でログイン」を押してください。"
-                );
-                return;
-            }
+                if (isMissingInitialStateError(err) || isStorageUnsupportedError(err)) {
+                    // sessionStorage / 3rd-party storage が失われていて初期 state が復元できない。
+                    // ユーザーにはそのまま再ログインを促す（新規登録・ログインどちらも復帰可能）。
+                    reportError(err, "Login.getRedirectResult.missingState");
+                    setError(
+                        "セッション情報を復元できませんでした。もう一度「Google でログイン」を押してください。"
+                    );
+                    return;
+                }
 
-            console.error("リダイレクトログインエラー:", err);
-            setError("ログインに失敗しました。もう一度お試しください。");
-        });
+                reportError(err, "Login.getRedirectResult");
+                setError("ログインに失敗しました。もう一度お試しください。");
+            });
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const signIn = async () => {
@@ -73,7 +87,7 @@ const Login = () => {
                     await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
                     return;
                 } catch (redirectErr) {
-                    console.error("リダイレクトログインエラー:", redirectErr);
+                    reportError(redirectErr, "Login.signInWithRedirect");
                     setError(
                         "このブラウザではログインが制限されている可能性があります。別ブラウザをお試しください。"
                     );
@@ -88,10 +102,8 @@ const Login = () => {
                     "このブラウザのストレージが利用できません。プライベートモードや Cookie ブロックを解除してお試しください。"
                 );
             } else {
-                console.error("ログインエラー:", err);
-                setError(
-                    err instanceof Error ? err.message : "ログインに失敗しました"
-                );
+                reportError(err, "Login.signInWithPopup");
+                setError("ログインに失敗しました。もう一度お試しください。");
             }
         } finally {
             setLoading(false);

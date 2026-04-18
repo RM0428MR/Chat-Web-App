@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
+import {
+    Routes,
+    Route,
+    Navigate,
+    Outlet,
+    useNavigate,
+    useParams,
+} from "react-router-dom";
 import "./App.scss";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import Chat from "./components/chat/Chat";
@@ -15,6 +22,8 @@ import { setChannelInfo } from "./features/channelSlice";
 import { ErrorBoundary } from "react-error-boundary";
 import { ErrorFallBack } from "./utils/ErrorFallBack";
 import { syncUserProfile } from "./utils/syncUserProfile";
+import { addToast } from "./features/uiSlice";
+import { reportError } from "./utils/reportError";
 
 type MobileView = "channelList" | "chat";
 
@@ -40,16 +49,8 @@ const useIsMobileViewport = () => {
         const handleChange = (event: MediaQueryListEvent) => {
             setIsMobileViewport(event.matches);
         };
-
-        setIsMobileViewport(mediaQuery.matches);
-
-        if (typeof mediaQuery.addEventListener === "function") {
-            mediaQuery.addEventListener("change", handleChange);
-            return () => mediaQuery.removeEventListener("change", handleChange);
-        }
-
-        mediaQuery.addListener(handleChange);
-        return () => mediaQuery.removeListener(handleChange);
+        mediaQuery.addEventListener("change", handleChange);
+        return () => mediaQuery.removeEventListener("change", handleChange);
     }, []);
 
     return isMobileViewport;
@@ -155,30 +156,25 @@ const FirebaseSetupGuide = () => {
 const ChannelPageWrapper = () => {
     const { channelId } = useParams<{ channelId: string }>();
     const dispatch = useAppDispatch();
-    const channels = useAppSelector((state) => state.channel);
+    const currentChannelId = useAppSelector((state) => state.channel.channelId);
 
     useEffect(() => {
-        if (channelId && channelId !== channels.channelId) {
-            dispatch(setChannelInfo({ channelId, channelName: "", isDM: false }));
+        if (channelId && channelId !== currentChannelId) {
+            dispatch(setChannelInfo({ channelId }));
         }
-    }, [channelId, channels.channelId, dispatch]);
+    }, [channelId, currentChannelId, dispatch]);
 
     return <ChannelWorkspace activeChannelId={channelId ?? null} />;
 };
 
-/** メインチャンネルページ（チャンネル未選択） */
-const MainPage = () => {
-    return <ChannelWorkspace activeChannelId={null} />;
-};
-
-/** 認証ガード */
-const AuthGuard = ({ children }: { children: React.ReactNode }) => {
+/** 認証ガード: 子ルートを Outlet 経由でレンダリングする layout route として使う。 */
+const AuthGuard = () => {
     const user = useAppSelector((state) => state.user.user);
 
     if (!user) {
         return <Navigate to="/login" replace />;
     }
-    return <>{children}</>;
+    return <Outlet />;
 };
 
 function App() {
@@ -196,14 +192,21 @@ function App() {
                     displayName: loginUser.displayName,
                     photoUrl: loginUser.photoURL,
                 }).catch((err) => {
-                    console.error("ユーザープロフィールの同期に失敗:", err);
+                    reportError(err, "App.syncUserProfile", {
+                        uid: loginUser.uid,
+                    });
+                    dispatch(
+                        addToast({
+                            kind: "error",
+                            message: "プロフィール同期に失敗しました。",
+                        })
+                    );
                 });
                 dispatch(
                     login({
                         uid: loginUser.uid,
                         displayName: loginUser.displayName,
-                        email: loginUser.email,
-                        photo: loginUser.photoURL,
+                        photoUrl: loginUser.photoURL,
                     })
                 );
             } else {
@@ -235,30 +238,17 @@ function App() {
                         path="/login"
                         element={user ? <Navigate to="/" replace /> : <Login />}
                     />
-                    <Route
-                        path="/"
-                        element={
-                            <AuthGuard>
-                                <MainPage />
-                            </AuthGuard>
-                        }
-                    />
-                    <Route
-                        path="/channels/:channelId"
-                        element={
-                            <AuthGuard>
-                                <ChannelPageWrapper />
-                            </AuthGuard>
-                        }
-                    />
-                    <Route
-                        path="/settings"
-                        element={
-                            <AuthGuard>
-                                <SettingsPage />
-                            </AuthGuard>
-                        }
-                    />
+                    <Route element={<AuthGuard />}>
+                        <Route
+                            path="/"
+                            element={<ChannelWorkspace activeChannelId={null} />}
+                        />
+                        <Route
+                            path="/channels/:channelId"
+                            element={<ChannelPageWrapper />}
+                        />
+                        <Route path="/settings" element={<SettingsPage />} />
+                    </Route>
                     <Route path="*" element={<NotFoundPage />} />
                 </Routes>
             </ErrorBoundary>

@@ -11,6 +11,7 @@ const ToastContainer = () => {
         if (toasts.length === 0) return;
 
         const latest = toasts[toasts.length - 1];
+        if (!latest) return;
         const timer = setTimeout(() => {
             dispatch(removeToast(latest.id));
         }, 5000);

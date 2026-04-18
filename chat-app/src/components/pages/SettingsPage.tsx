@@ -8,6 +8,7 @@ import { login } from "../../features/userSlice";
 import { setTheme, addToast } from "../../features/uiSlice";
 import type { ThemeMode } from "../../Types";
 import { syncUserProfile } from "../../utils/syncUserProfile";
+import { reportError } from "../../utils/reportError";
 import "./SettingsPage.scss";
 
 const SettingsPage = () => {
@@ -30,18 +31,20 @@ const SettingsPage = () => {
             await syncUserProfile({
                 uid: user!.uid,
                 displayName: trimmed,
-                photoUrl: user!.photo,
+                photoUrl: user!.photoUrl,
             });
             dispatch(
                 login({
                     uid: user!.uid,
                     displayName: trimmed,
-                    email: user!.email,
-                    photo: user!.photo,
+                    photoUrl: user!.photoUrl,
                 })
             );
             dispatch(addToast({ kind: "success", message: "表示名を更新しました" }));
-        } catch {
+        } catch (err) {
+            reportError(err, "SettingsPage.handleSaveDisplayName", {
+                uid: user?.uid ?? null,
+            });
             dispatch(addToast({ kind: "error", message: "表示名の更新に失敗しました" }));
         } finally {
             setSaving(false);
@@ -49,8 +52,15 @@ const SettingsPage = () => {
     };
 
     const handleSignOut = async () => {
-        await auth.signOut();
-        navigate("/login");
+        try {
+            await auth.signOut();
+            navigate("/login");
+        } catch (err) {
+            reportError(err, "SettingsPage.handleSignOut", {
+                uid: user?.uid ?? null,
+            });
+            dispatch(addToast({ kind: "error", message: "ログアウトに失敗しました" }));
+        }
     };
 
     return (

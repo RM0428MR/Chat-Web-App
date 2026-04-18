@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     collection,
     doc,
@@ -10,13 +10,18 @@ import {
     where,
 } from "firebase/firestore";
 import Modal from "./Modal";
+import "./CreateDMModal.scss";
 import { db } from "../../firebase";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { addToast } from "../../features/uiSlice";
 import { useNavigate } from "react-router-dom";
-import useCollection from "../../hooks/useCollection";
+import useUserDirectory from "../../hooks/useUserDirectory";
 import { setChannelInfo } from "../../features/channelSlice";
 import { UserDocument } from "../../Types";
+import { humanizeFirebaseError, reportError } from "../../utils/reportError";
+import { cx } from "../../utils/cx";
+import { buildDirectMessageChannelId } from "../../utils/dm";
+import { useResetOnClose } from "../../hooks/useResetOnClose";
 
 type Props = {
     open: boolean;
@@ -24,11 +29,6 @@ type Props = {
 };
 
 const DM_NAME_FALLBACK = "DM";
-
-export const buildDirectMessageChannelId = (currentUid: string, targetUid: string) => {
-    const [left, right] = [currentUid.trim(), targetUid.trim()].sort();
-    return `dm_${encodeURIComponent(left)}__${encodeURIComponent(right)}`;
-};
 
 const resolveDisplayName = (user: UserDocument) => {
     const name = user.displayName.trim();
@@ -41,18 +41,13 @@ const CreateDMModal = ({ open, onClose }: Props) => {
     const dispatch = useAppDispatch();
     const currentUser = useAppSelector((state) => state.user.user);
     const navigate = useNavigate();
-    const { documents: users, loading: usersLoading, error: usersError } = useCollection("users");
+    const { documents: users, loading: usersLoading, error: usersError } = useUserDirectory();
     const [searchQuery, setSearchQuery] = useState("");
     const [manualUid, setManualUid] = useState("");
     const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const searchInputRef = useRef<HTMLInputElement>(null);
-
-    useEffect(() => {
-        if (!open) return;
-        setTimeout(() => searchInputRef.current?.focus(), 50);
-    }, [open]);
 
     useEffect(() => {
         if (!selectedUserId) return;
@@ -62,13 +57,16 @@ const CreateDMModal = ({ open, onClose }: Props) => {
         }
     }, [selectedUserId, users]);
 
-    const handleClose = () => {
+    const handleClose = useCallback(() => {
+        onClose();
+    }, [onClose]);
+
+    useResetOnClose(open, () => {
         setSearchQuery("");
         setManualUid("");
         setSelectedUserId(null);
         setError(null);
-        onClose();
-    };
+    });
 
     const availableUsers = currentUser
         ? users.filter((user) => user.id !== currentUser.uid)
@@ -88,73 +86,63 @@ const CreateDMModal = ({ open, onClose }: Props) => {
             ? null
             : users.find((user) => user.id === selectedUserId) ?? null;
 
-    const createOrOpenDm = async (targetUid: string, targetLabel: string) => {
-        if (!currentUser) return;
+    /** 既存/新規 DM を解決してナビゲートする。成功時には必ず handleClose() する。 */
+    const openDmChannel = useCallback(
+        async (targetUid: string, targetLabel: string) => {
+            if (!currentUser) return;
 
-        const dmId = buildDirectMessageChannelId(currentUser.uid, targetUid);
-        const dmRef = doc(db, "channels", dmId);
-        const dmSnapshot = await getDoc(dmRef);
-        if (dmSnapshot.exists()) {
-            dispatch(
-                setChannelInfo({
-                    channelId: dmId,
-                    channelName: targetLabel.replace(/^@/, ""),
-                    isDM: true,
-                })
+            const dmId = buildDirectMessageChannelId(currentUser.uid, targetUid);
+            const dmRef = doc(db, "channels", dmId);
+            const dmSnapshot = await getDoc(dmRef);
+            if (dmSnapshot.exists()) {
+                dispatch(setChannelInfo({ channelId: dmId }));
+                navigate(`/channels/${dmId}`);
+                handleClose();
+                return;
+            }
+
+            // id が異なる旧仕様の DM が残っている可能性があるので members から探す
+            const channelsRef = collection(db, "channels");
+            const membershipQuery = query(
+                channelsRef,
+                where(`members.${currentUser.uid}`, "==", true),
             );
+            const snapshot = await getDocs(membershipQuery);
+            const existingDM = snapshot.docs.find((channelDoc) => {
+                const data = channelDoc.data();
+                return (
+                    data.isDM === true &&
+                    data.members?.[targetUid] === true &&
+                    Object.keys(data.members ?? {}).length === 2
+                );
+            });
+
+            if (existingDM) {
+                dispatch(setChannelInfo({ channelId: existingDM.id }));
+                navigate(`/channels/${existingDM.id}`);
+                handleClose();
+                return;
+            }
+
+            await setDoc(dmRef, {
+                channelName: DM_NAME_FALLBACK,
+                description: "",
+                createdBy: currentUser.uid,
+                members: { [currentUser.uid]: true, [targetUid]: true },
+                archived: false,
+                isPublic: false,
+                isDM: true,
+                createdAt: serverTimestamp(),
+                lastMessageAt: serverTimestamp(),
+            });
+
+            dispatch(addToast({ kind: "success", message: `${targetLabel} との DM を作成しました` }));
+            dispatch(setChannelInfo({ channelId: dmId }));
             navigate(`/channels/${dmId}`);
             handleClose();
-            return;
-        }
-
-        const channelsRef = collection(db, "channels");
-        const membershipQuery = query(channelsRef, where(`members.${currentUser.uid}`, "==", true));
-        const snapshot = await getDocs(membershipQuery);
-        const existingDM = snapshot.docs.find((channelDoc) => {
-            const data = channelDoc.data();
-            return (
-                data.isDM === true &&
-                data.members?.[targetUid] === true &&
-                Object.keys(data.members ?? {}).length === 2
-            );
-        });
-
-        if (existingDM) {
-            dispatch(
-                setChannelInfo({
-                    channelId: existingDM.id,
-                    channelName: targetLabel.replace(/^@/, ""),
-                    isDM: true,
-                })
-            );
-            navigate(`/channels/${existingDM.id}`);
-            handleClose();
-            return;
-        }
-
-        await setDoc(dmRef, {
-            channelName: DM_NAME_FALLBACK,
-            description: "",
-            createdBy: currentUser.uid,
-            members: { [currentUser.uid]: true, [targetUid]: true },
-            archived: false,
-            isPublic: false,
-            isDM: true,
-            createdAt: serverTimestamp(),
-            lastMessageAt: serverTimestamp(),
-        });
-
-        dispatch(addToast({ kind: "success", message: `${targetLabel} との DM を作成しました` }));
-        dispatch(
-            setChannelInfo({
-                channelId: dmId,
-                channelName: targetLabel.replace(/^@/, ""),
-                isDM: true,
-            })
-        );
-        navigate(`/channels/${dmId}`);
-        handleClose();
-    };
+        },
+        [currentUser, dispatch, handleClose, navigate],
+    );
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -175,11 +163,6 @@ const CreateDMModal = ({ open, onClose }: Props) => {
             return;
         }
 
-        if (!target && !fallbackUid) {
-            setError("DM を開始する相手を選択してください");
-            return;
-        }
-
         if (!target && availableUsers.length > 0) {
             setError("一覧から相手を選択してください。候補が見つからない場合のみ UID を直接入力できます");
             return;
@@ -187,10 +170,19 @@ const CreateDMModal = ({ open, onClose }: Props) => {
 
         setSubmitting(true);
         try {
+            // 手動 UID 入力時は対象ユーザー存在確認 (orphan DM 防止)
+            if (!target && fallbackUid) {
+                const snapshot = await getDoc(doc(db, "publicProfiles", fallbackUid));
+                if (!snapshot.exists()) {
+                    setError("指定した UID のユーザーが見つかりません");
+                    return;
+                }
+            }
             const label = target ? resolveChannelLabel(target) : `@${targetUid.slice(0, 8)}`;
-            await createOrOpenDm(targetUid, label);
-        } catch {
-            setError("DM の作成に失敗しました。もう一度お試しください。");
+            await openDmChannel(targetUid, label);
+        } catch (err) {
+            reportError(err, "CreateDMModal.handleSubmit", { targetUid });
+            setError(humanizeFirebaseError(err));
         } finally {
             setSubmitting(false);
         }
@@ -199,9 +191,14 @@ const CreateDMModal = ({ open, onClose }: Props) => {
     const showManualFallback = !usersLoading && availableUsers.length === 0;
 
     return (
-        <Modal open={open} title="ダイレクトメッセージ" onClose={handleClose}>
+        <Modal
+            open={open}
+            title="ダイレクトメッセージ"
+            onClose={handleClose}
+            initialFocusRef={searchInputRef}
+        >
             <form onSubmit={handleSubmit}>
-                <div style={{ marginBottom: "var(--space-3)" }}>
+                <div className="createDmField">
                     <label htmlFor="dm-search">相手を検索</label>
                     <input
                         ref={searchInputRef}
@@ -218,19 +215,12 @@ const CreateDMModal = ({ open, onClose }: Props) => {
                 <div
                     role="listbox"
                     aria-label="ユーザー候補"
-                    style={{
-                        maxHeight: "18rem",
-                        overflowY: "auto",
-                        border: "1px solid var(--color-border)",
-                        borderRadius: "var(--radius-md)",
-                        padding: "var(--space-2)",
-                        marginBottom: "var(--space-3)",
-                    }}
+                    className="createDmList"
                 >
-                    {usersLoading && <p>ユーザー一覧を読み込み中…</p>}
+                    {usersLoading && <p className="createDmHint">ユーザー一覧を読み込み中…</p>}
                     {usersError && <p className="modalError">{usersError}</p>}
                     {!usersLoading && !usersError && filteredUsers.length === 0 && (
-                        <p>一致するユーザーがいません。</p>
+                        <p className="createDmHint">一致するユーザーがいません。</p>
                     )}
                     {!usersLoading &&
                         !usersError &&
@@ -247,39 +237,23 @@ const CreateDMModal = ({ open, onClose }: Props) => {
                                         setError(null);
                                     }}
                                     aria-pressed={isSelected}
-                                    style={{
-                                        display: "flex",
-                                        width: "100%",
-                                        alignItems: "center",
-                                        justifyContent: "space-between",
-                                        gap: "var(--space-3)",
-                                        padding: "var(--space-2) var(--space-3)",
-                                        marginBottom: "var(--space-2)",
-                                        borderRadius: "var(--radius-sm)",
-                                        border: isSelected
-                                            ? "1px solid var(--color-primary)"
-                                            : "1px solid var(--color-border)",
-                                        background: isSelected
-                                            ? "var(--color-surface-search)"
-                                            : "transparent",
-                                        cursor: "pointer",
-                                        textAlign: "left",
-                                    }}
+                                    className={cx("createDmCandidate", {
+                                        "createDmCandidate--selected": isSelected,
+                                    })}
                                 >
-                                    <span>
-                                        <strong>{displayName}</strong>
-                                        <span style={{ display: "block", opacity: 0.7 }}>
-                                            {candidate.id}
-                                        </span>
+                                    <span className="createDmCandidateName">
+                                        {displayName}
                                     </span>
-                                    {isSelected && <span aria-hidden="true">選択中</span>}
+                                    <span className="createDmCandidateId">
+                                        {candidate.id}
+                                    </span>
                                 </button>
                             );
                         })}
                 </div>
 
                 {showManualFallback && (
-                    <div style={{ marginBottom: "var(--space-3)" }}>
+                    <div className="createDmField">
                         <label htmlFor="dm-uid">相手の UID</label>
                         <input
                             id="dm-uid"
@@ -293,7 +267,7 @@ const CreateDMModal = ({ open, onClose }: Props) => {
                 )}
 
                 {selectedUser && (
-                    <p style={{ marginBottom: "var(--space-3)" }}>
+                    <p className="createDmHint">
                         選択中: <strong>{resolveChannelLabel(selectedUser)}</strong>
                     </p>
                 )}

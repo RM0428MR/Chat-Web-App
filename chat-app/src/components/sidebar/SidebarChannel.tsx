@@ -6,6 +6,7 @@ import { setChannelInfo } from "../../features/channelSlice";
 import { ChannelDocument } from "../../Types";
 import { useNavigate } from "react-router-dom";
 import ChannelSettingsModal from "../modal/ChannelSettingsModal";
+import { cx } from "../../utils/cx";
 
 type Props = {
     channel: ChannelDocument;
@@ -33,13 +34,7 @@ const SidebarChannel = ({
 
     const handleClick = () => {
         onBeforeNavigate?.();
-        dispatch(
-            setChannelInfo({
-                channelId: channel.id,
-                channelName: displayName,
-                isDM,
-            })
-        );
+        dispatch(setChannelInfo({ channelId: channel.id }));
         onSelect?.();
         navigate(`/channels/${channel.id}`);
     };
@@ -47,7 +42,10 @@ const SidebarChannel = ({
     return (
         <li className="sidebarChannel">
             <button
-                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""} ${isUnread ? "sidebarChannelButton--unread" : ""}`}
+                className={cx("sidebarChannelButton", {
+                    "sidebarChannelButton--active": isActive,
+                    "sidebarChannelButton--unread": isUnread,
+                })}
                 onClick={handleClick}
                 aria-current={isActive ? "page" : undefined}
                 type="button"

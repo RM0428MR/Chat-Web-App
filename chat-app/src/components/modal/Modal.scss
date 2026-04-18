@@ -8,6 +8,16 @@
   color: var(--color-text-primary);
   box-shadow: var(--shadow-elevated);
 
+  &.modal--lg {
+    max-width: 800px;
+    max-height: 80vh;
+  }
+
+  &.modal--xl {
+    max-width: min(1100px, 95vw);
+    max-height: 90vh;
+  }
+
   &::backdrop {
     background-color: rgba(0, 0, 0, 0.5);
   }

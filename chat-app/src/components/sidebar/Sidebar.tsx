@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import "./Sidebar.scss";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
@@ -8,41 +8,21 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import { useNavigate } from "react-router-dom";
 import { auth } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import useCollection from "../../hooks/useCollection";
-import { setChannelInfo } from "../../features/channelSlice";
+import useChannels from "../../hooks/useChannels";
+import useUserDirectory from "../../hooks/useUserDirectory";
 import useUnreadChannels from "../../hooks/useUnreadChannels";
 import useMarkAsRead from "../../hooks/useMarkAsRead";
 import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
 import CreateDMModal from "../modal/CreateDMModal";
-import { ChannelDocument, UserDocument } from "../../Types";
+import { getDirectMessageLabel } from "../../utils/dm";
+import { cx } from "../../utils/cx";
 
 type Props = {
     isMobileViewport?: boolean;
     mobileView?: "channelList" | "chat";
     onChannelSelect?: () => void;
-};
-
-export const getDirectMessagePeerId = (
-    channel: ChannelDocument,
-    currentUserId: string | null | undefined
-) => {
-    if (!currentUserId) return null;
-    return Object.keys(channel.members).find((memberId) => memberId !== currentUserId) ?? null;
-};
-
-export const buildDirectMessageLabel = (
-    channel: ChannelDocument,
-    currentUserId: string | null | undefined,
-    usersById: Map<string, UserDocument>
-) => {
-    const peerId = getDirectMessagePeerId(channel, currentUserId);
-    if (!peerId) return "DM";
-
-    const peer = usersById.get(peerId);
-    const displayName = peer?.displayName.trim() || peerId.slice(0, 8);
-    return displayName;
 };
 
 const Sidebar = ({
@@ -51,13 +31,13 @@ const Sidebar = ({
     onChannelSelect,
 }: Props) => {
     const user = useAppSelector((state) => state.user.user);
-    const currentChannel = useAppSelector((state) => state.channel);
+    const currentChannelId = useAppSelector((state) => state.channel.channelId);
     const theme = useAppSelector((state) => state.ui.theme);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { documents: channels, loading, error } = useCollection("channels");
-    const { documents: users } = useCollection("users");
-    const unreadChannelIds = useUnreadChannels(channels, currentChannel.channelId);
+    const { documents: channels, loading, error } = useChannels();
+    const { documents: users } = useUserDirectory();
+    const unreadChannelIds = useUnreadChannels(channels, currentChannelId);
     const markAsRead = useMarkAsRead();
     const [dmModalOpen, setDmModalOpen] = useState(false);
     const usersById = useMemo(
@@ -68,48 +48,19 @@ const Sidebar = ({
     const publicChannels = channels.filter((ch) => !ch.isDM);
     const dmChannels = channels.filter((ch) => ch.isDM);
     const currentChannelDocument =
-        channels.find((channel) => channel.id === currentChannel.channelId) ?? null;
+        channels.find((channel) => channel.id === currentChannelId) ?? null;
 
     const handleAddChannel = () => {
         dispatch(setCreateChannelModalOpen(true));
     };
 
-    useEffect(() => {
-        if (!currentChannel.channelId) return;
-
-        const selectedChannel = channels.find(
-            (channel) => channel.id === currentChannel.channelId
-        );
-        if (!selectedChannel) return;
-
-        const nextName = selectedChannel.isDM
-            ? buildDirectMessageLabel(selectedChannel, user?.uid, usersById)
-            : selectedChannel.channelName;
-
-        if (
-            currentChannel.channelName === nextName &&
-            currentChannel.isDM === selectedChannel.isDM
-        ) {
-            return;
-        }
-
-        dispatch(
-            setChannelInfo({
-                channelId: selectedChannel.id,
-                channelName: nextName,
-                isDM: selectedChannel.isDM,
-            })
-        );
-    }, [channels, currentChannel, dispatch, user?.uid, usersById]);
-
     return (
         <>
             <nav
-                className={`sidebar${isMobileViewport ? " sidebar--mobile" : ""}${
-                    isMobileViewport && mobileView === "chat"
-                        ? " sidebar--mobile-hidden"
-                        : ""
-                }`}
+                className={cx("sidebar", {
+                    "sidebar--mobile": isMobileViewport,
+                    "sidebar--mobile-hidden": isMobileViewport && mobileView === "chat",
+                })}
                 aria-label="チャンネル一覧"
                 aria-hidden={isMobileViewport && mobileView === "chat" ? true : undefined}
             >
@@ -160,7 +111,7 @@ const Sidebar = ({
                                     key={channel.id}
                                     isUnread={unreadChannelIds.has(channel.id)}
                                     onBeforeNavigate={() => {
-                                        markAsRead(currentChannelDocument ?? currentChannel.channelId);
+                                        markAsRead(currentChannelDocument ?? currentChannelId);
                                         markAsRead(channel);
                                     }}
                                     onSelect={onChannelSelect}
@@ -192,10 +143,10 @@ const Sidebar = ({
                                     channel={channel}
                                     key={channel.id}
                                     isDM
-                                    label={buildDirectMessageLabel(channel, user?.uid, usersById)}
+                                    label={getDirectMessageLabel(channel, user?.uid, usersById)}
                                     isUnread={unreadChannelIds.has(channel.id)}
                                     onBeforeNavigate={() => {
-                                        markAsRead(currentChannelDocument ?? currentChannel.channelId);
+                                        markAsRead(currentChannelDocument ?? currentChannelId);
                                         markAsRead(channel);
                                     }}
                                     onSelect={onChannelSelect}
@@ -212,10 +163,19 @@ const Sidebar = ({
                                 aria-label="ログアウト"
                                 type="button"
                             >
-                                <img
-                                    src={user?.photo ?? undefined}
-                                    alt={user?.displayName ?? "ユーザーアバター"}
-                                />
+                                {user?.photoUrl ? (
+                                    <img
+                                        src={user.photoUrl ?? undefined}
+                                        alt={user.displayName ?? "ユーザーアバター"}
+                                    />
+                                ) : (
+                                    <span
+                                        className="sidebarAvatarFallback"
+                                        aria-hidden="true"
+                                    >
+                                        {(user?.displayName ?? "?").charAt(0)}
+                                    </span>
+                                )}
                             </button>
                             <div className="accountName">
                                 <h4>{user?.displayName}</h4>

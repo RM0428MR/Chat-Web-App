@@ -6,9 +6,18 @@ type Props = {
     title: string;
     onClose: () => void;
     children: React.ReactNode;
+    initialFocusRef?: React.RefObject<HTMLElement | null>;
+    size?: "md" | "lg" | "xl";
 };
 
-const Modal = ({ open, title, onClose, children }: Props) => {
+const Modal = ({
+    open,
+    title,
+    onClose,
+    children,
+    initialFocusRef,
+    size = "md",
+}: Props) => {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -17,13 +26,24 @@ const Modal = ({ open, title, onClose, children }: Props) => {
         if (!dialog) return;
 
         if (open) {
-            previousFocusRef.current = document.activeElement as HTMLElement;
-            dialog.showModal();
-        } else {
+            if (!dialog.open) {
+                previousFocusRef.current =
+                    document.activeElement instanceof HTMLElement
+                        ? document.activeElement
+                        : null;
+                dialog.showModal();
+            }
+            requestAnimationFrame(() => {
+                initialFocusRef?.current?.focus();
+            });
+            return;
+        }
+
+        if (dialog.open) {
             dialog.close();
             previousFocusRef.current?.focus();
         }
-    }, [open]);
+    }, [initialFocusRef, open]);
 
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
@@ -44,14 +64,21 @@ const Modal = ({ open, title, onClose, children }: Props) => {
         [onClose]
     );
 
-    if (!open) return null;
+    const handleCancel = useCallback(
+        (e: React.SyntheticEvent<HTMLDialogElement, Event>) => {
+            e.preventDefault();
+            onClose();
+        },
+        [onClose]
+    );
 
     return (
         <dialog
             ref={dialogRef}
-            className="modal"
+            className={size === "md" ? "modal" : `modal modal--${size}`}
             onKeyDown={handleKeyDown}
             onClick={handleBackdropClick}
+            onCancel={handleCancel}
             aria-modal="true"
             aria-labelledby="modal-title"
         >

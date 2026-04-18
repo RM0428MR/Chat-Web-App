@@ -1,9 +1,11 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import Modal from "./Modal";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { setCreateChannelModalOpen, addToast } from "../../features/uiSlice";
+import { humanizeFirebaseError, reportError } from "../../utils/reportError";
+import { useResetOnClose } from "../../hooks/useResetOnClose";
 
 const CreateChannelModal = () => {
     const dispatch = useAppDispatch();
@@ -16,19 +18,16 @@ const CreateChannelModal = () => {
     const [submitting, setSubmitting] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    useEffect(() => {
-        if (open) {
-            setTimeout(() => inputRef.current?.focus(), 50);
-        }
-    }, [open]);
-
     const handleClose = () => {
         dispatch(setCreateChannelModalOpen(false));
+    };
+
+    useResetOnClose(open, () => {
         setName("");
         setDescription("");
         setIsPublic(true);
         setError(null);
-    };
+    });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -61,17 +60,23 @@ const CreateChannelModal = () => {
             });
             dispatch(addToast({ kind: "success", message: `#${trimmed} を作成しました` }));
             handleClose();
-        } catch {
-            setError("チャンネルの作成に失敗しました。もう一度お試しください。");
+        } catch (err) {
+            reportError(err, "CreateChannelModal.addDoc", { channelName: trimmed });
+            setError(humanizeFirebaseError(err));
         } finally {
             setSubmitting(false);
         }
     };
 
     return (
-        <Modal open={open} title="チャンネルを作成" onClose={handleClose}>
+        <Modal
+            open={open}
+            title="チャンネルを作成"
+            onClose={handleClose}
+            initialFocusRef={inputRef}
+        >
             <form onSubmit={handleSubmit}>
-                <div style={{ marginBottom: "var(--space-3)" }}>
+                <div className="u-mb-3">
                     <label htmlFor="channel-name">チャンネル名</label>
                     <input
                         ref={inputRef}
@@ -85,7 +90,7 @@ const CreateChannelModal = () => {
                     />
                 </div>
 
-                <div style={{ marginBottom: "var(--space-3)" }}>
+                <div className="u-mb-3">
                     <label htmlFor="channel-description">説明（任意）</label>
                     <input
                         id="channel-description"
@@ -97,8 +102,8 @@ const CreateChannelModal = () => {
                     />
                 </div>
 
-                <div style={{ marginBottom: "var(--space-3)" }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", cursor: "pointer" }}>
+                <div className="u-mb-3">
+                    <label className="u-form-row">
                         <input
                             type="checkbox"
                             checked={isPublic}
