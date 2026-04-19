@@ -51,6 +51,14 @@ const MAX_RETRIES = 2;
 const TEXT_FILE_THRESHOLD = 2000;
 const PREVIEW_LENGTH = 200;
 
+type MessageAttachment = {
+    name: string;
+    url: string;
+    type: string;
+    size: number;
+    spoiler?: boolean;
+};
+
 const buildReplyPreview = (message: MessageDocument) => ({
     id: message.id,
     text: message.deleted ? "" : message.text,
@@ -67,6 +75,8 @@ const Chat = ({
     const [retryPayload, setRetryPayload] = useState<{
         text: string;
         replyTo?: MessageDocument["replyTo"];
+        attachments: MessageAttachment[];
+        mentionedUids: string[];
     } | null>(null);
     const [showPinnedMessages, setShowPinnedMessages] = useState(false);
     const [showMemberList, setShowMemberList] = useState(false);
@@ -146,7 +156,7 @@ const Chat = ({
     useEffect(() => {
         setSendError(null);
         setRetryPayload(null);
-        mention.consumeMentionedUids();
+        mention.consumeMentionedUids("");
         mention.closeMention();
         setShowMemberList(false);
         setReplyTarget(null);
@@ -213,7 +223,7 @@ const Chat = ({
         text: string,
         replyTo: MessageDocument["replyTo"],
         retriesLeft = MAX_RETRIES,
-        attachments: { name: string; url: string; type: string; size: number }[] = [],
+        attachments: MessageAttachment[] = [],
         mentionedUids: string[] = [],
         signal?: AbortSignal
     ) => {
@@ -311,7 +321,11 @@ const Chat = ({
             }
             const message = humanizeFirebaseError(err);
             setSendError(nonRetryable ? message : "送信に失敗しました。「再送信」ボタンで再試行できます。");
-            setRetryPayload(nonRetryable ? null : { text, replyTo });
+            setRetryPayload(
+                nonRetryable
+                    ? null
+                    : { text, replyTo, attachments, mentionedUids }
+            );
             dispatch(addToast({ kind: "error", message }));
         }
     };
@@ -325,7 +339,7 @@ const Chat = ({
         if (!trimmedMessage && pendingFiles.length === 0) return;
 
         // Upload files first if any
-        let attachments: { name: string; url: string; type: string; size: number; spoiler?: boolean }[] = [];
+        let attachments: MessageAttachment[] = [];
         if (pendingFiles.length > 0) {
             try {
                 attachments = await uploadFiles(channelId, pendingFiles);
@@ -349,7 +363,7 @@ const Chat = ({
             }
         }
 
-        const uids = mention.consumeMentionedUids();
+        const uids = mention.consumeMentionedUids(trimmedMessage);
         mention.closeMention();
         sendAbortRef.current?.abort();
         const controller = new AbortController();
@@ -373,8 +387,8 @@ const Chat = ({
             retryPayload.text,
             retryPayload.replyTo,
             MAX_RETRIES,
-            [],
-            [],
+            retryPayload.attachments,
+            retryPayload.mentionedUids,
             controller.signal
         );
     };
