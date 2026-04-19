@@ -43,9 +43,10 @@ vi.mock("firebase/firestore", () => ({
 
 vi.mock("../firebase", () => ({ db: {} }));
 
+let currentChannelId: string | null = "channel-1";
 vi.mock("../app/hooks", () => ({
     useAppSelector: (selector: (s: unknown) => unknown) =>
-        selector({ channel: { channelId: "channel-1" } }),
+        selector({ channel: { channelId: currentChannelId } }),
 }));
 
 vi.mock("../utils/reportError", () => ({
@@ -76,6 +77,7 @@ const buildTimestamp = (seconds: number) => ({
 
 describe("useSubCollection", () => {
     beforeEach(() => {
+        currentChannelId = "channel-1";
         collectionMock.mockClear();
         queryMock.mockClear();
         orderByMock.mockClear();
@@ -173,5 +175,58 @@ describe("useSubCollection", () => {
         });
         // Fewer than PAGE_SIZE older docs returned → hasMore flips to false.
         expect(result.current.hasMore).toBe(false);
+    });
+
+    it("does not subscribe when channelId is null and stays idle", () => {
+        currentChannelId = null;
+        onSnapshotMock.mockImplementation(() => () => {});
+        const { result } = renderHook(() => useSubCollection("channels", "messages"));
+        expect(onSnapshotMock).not.toHaveBeenCalled();
+        expect(result.current.subDocuments).toEqual([]);
+        expect(result.current.loading).toBe(false);
+    });
+
+    it("re-registers the listener and resets state when channelId changes", async () => {
+        const unsubscribe1 = vi.fn();
+        const unsubscribe2 = vi.fn();
+        onSnapshotMock
+            .mockImplementationOnce((_q, next: SnapshotObserver) => {
+                next({
+                    docs: [
+                        buildDocSnapshot("m1", {
+                            text: "channel-1 message",
+                            createdAt: buildTimestamp(100),
+                        }),
+                    ],
+                } as unknown as QuerySnapshot<DocumentData>);
+                return unsubscribe1;
+            })
+            .mockImplementationOnce((_q, next: SnapshotObserver) => {
+                next({
+                    docs: [
+                        buildDocSnapshot("m2", {
+                            text: "channel-2 message",
+                            createdAt: buildTimestamp(200),
+                        }),
+                    ],
+                } as unknown as QuerySnapshot<DocumentData>);
+                return unsubscribe2;
+            });
+
+        const { result, rerender } = renderHook(() =>
+            useSubCollection("channels", "messages")
+        );
+        await waitFor(() =>
+            expect(result.current.subDocuments.map((d) => d.id)).toEqual(["m1"])
+        );
+
+        currentChannelId = "channel-2";
+        rerender();
+
+        await waitFor(() =>
+            expect(result.current.subDocuments.map((d) => d.id)).toEqual(["m2"])
+        );
+        expect(unsubscribe1).toHaveBeenCalled();
+        expect(onSnapshotMock).toHaveBeenCalledTimes(2);
     });
 });
