@@ -112,6 +112,49 @@ describe("useMentionAutocomplete", () => {
         expect(uids).toEqual(["u3"]);
     });
 
+    it("does not retain a prefix-colliding UID when the longer name is still present (REV-004)", () => {
+        const aliUser: UserInfo = { uid: "u4", displayName: "Ali", photoUrl: null };
+        const { rendered, textareaRef, rerenderWithText } = makeSetup("hi @al");
+
+        // Select Alice first → inputText becomes "hi @Alice ".
+        const textarea1 = buildTextarea("hi @al");
+        (textareaRef as { current: HTMLTextAreaElement }).current = textarea1;
+        act(() => rendered.result.current.detectMention(textarea1));
+        act(() => rendered.result.current.selectMention(users[0]));
+
+        // Select Ali right after — inputText becomes "hi @Alice @Ali ".
+        rerenderWithText("hi @Alice @Al");
+        const textarea2 = buildTextarea("hi @Alice @Al");
+        (textareaRef as { current: HTMLTextAreaElement }).current = textarea2;
+        act(() => rendered.result.current.detectMention(textarea2));
+        act(() => rendered.result.current.selectMention(aliUser));
+
+        // User deletes "@Ali " leaving only "hi @Alice ".
+        // Naive substring check would still match "@Ali" inside "@Alice"
+        // and wrongly retain Ali's uid.
+        const uids = rendered.result.current.consumeMentionedUids("hi @Alice ");
+        expect(uids).toEqual(["u1"]);
+    });
+
+    it("treats a token at end-of-string and email-like `a@Alice` correctly (REV-004)", () => {
+        const { rendered, textareaRef } = makeSetup("@al");
+        const textarea = buildTextarea("@al");
+        (textareaRef as { current: HTMLTextAreaElement }).current = textarea;
+        act(() => rendered.result.current.detectMention(textarea));
+        act(() => rendered.result.current.selectMention(users[0]));
+
+        // End-of-string is a valid boundary.
+        expect(rendered.result.current.consumeMentionedUids("hey @Alice")).toEqual([
+            "u1",
+        ]);
+
+        // Re-select for a second assertion (map was drained).
+        act(() => rendered.result.current.detectMention(textarea));
+        act(() => rendered.result.current.selectMention(users[0]));
+        // `@` preceded by a non-whitespace character (e.g. email) is NOT a mention.
+        expect(rendered.result.current.consumeMentionedUids("foo@Alice")).toEqual([]);
+    });
+
     it("returns no UIDs when every selected mention was removed (REV-004)", () => {
         const { rendered, textareaRef } = makeSetup("@al");
         const textarea = buildTextarea("@al");
