@@ -3,10 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import ChatHeader from "./ChatHeader";
 
-vi.mock("../../hooks/usePinnedMessages", () => ({
-    default: () => ({ pinnedMessages: [], loading: false }),
-}));
-
 vi.mock("./PinnedMessages", () => ({
     default: () => <div data-testid="pinned-messages" />,
 }));
@@ -26,6 +22,8 @@ describe("ChatHeader", () => {
                 channelIsPublic={true}
                 searchQuery=""
                 onSearchChange={() => {}}
+                pinnedMessages={[]}
+                pinnedMessagesLoading={false}
                 showPinnedMessages={false}
                 onTogglePinnedMessages={() => {}}
                 onUnpinMessage={() => {}}
@@ -57,6 +55,8 @@ describe("ChatHeader", () => {
                 channelIsPublic={true}
                 searchQuery=""
                 onSearchChange={() => {}}
+                pinnedMessages={[]}
+                pinnedMessagesLoading={false}
                 showPinnedMessages={false}
                 onTogglePinnedMessages={() => {}}
                 onUnpinMessage={() => {}}
