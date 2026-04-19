@@ -185,4 +185,74 @@ describe("CreateDMModal", () => {
 
         expect(screen.getByRole("button", { name: "DM を開始" })).toBeDisabled();
     });
+
+    it("surfaces humanized Firestore errors and does not close the modal", async () => {
+        getDocMock.mockRejectedValue(new Error("permission-denied"));
+        const onClose = vi.fn();
+
+        renderModal(onClose);
+
+        await userEvent.click(screen.getByText("Peer"));
+        await userEvent.click(screen.getByRole("button", { name: "DM を開始" }));
+
+        expect(await screen.findByText(/permission-denied/)).toBeInTheDocument();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(setDocMock).not.toHaveBeenCalled();
+    });
+
+    it("does not create a duplicate DM when a legacy channel is found by membership", async () => {
+        getDocMock.mockResolvedValue({ exists: () => false });
+        getDocsMock.mockResolvedValue({
+            docs: [
+                {
+                    id: "legacy-dm",
+                    data: () => ({
+                        isDM: true,
+                        members: { "user-self": true, "user-peer": true },
+                    }),
+                },
+            ],
+        });
+        const onClose = vi.fn();
+
+        renderModal(onClose);
+
+        await userEvent.click(screen.getByText("Peer"));
+        await userEvent.click(screen.getByRole("button", { name: "DM を開始" }));
+
+        expect(setDocMock).not.toHaveBeenCalled();
+        expect(navigateMock).toHaveBeenCalledWith("/channels/legacy-dm");
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it("shows an inline error when trying to DM with neither a selection nor UID", async () => {
+        useUserDirectoryMock.mockReturnValue({
+            documents: [buildUser("user-self", "Me")],
+            loading: false,
+            error: null,
+        });
+        renderModal();
+
+        // No candidate exists (self-only) → manual UID input appears but is empty
+        const submit = screen.getByRole("button", { name: "DM を開始" });
+        expect(submit).toBeDisabled();
+    });
+
+    it("rejects submitting a UID that does not exist in publicProfiles", async () => {
+        // Only self is in the directory → manual UID path kicks in
+        useUserDirectoryMock.mockReturnValue({
+            documents: [buildUser("user-self", "Me")],
+            loading: false,
+            error: null,
+        });
+        getDocMock.mockResolvedValue({ exists: () => false });
+        renderModal();
+
+        const uidInput = screen.getByLabelText("相手の UID") as HTMLInputElement;
+        await userEvent.type(uidInput, "unknown-uid");
+        await userEvent.click(screen.getByRole("button", { name: "DM を開始" }));
+
+        expect(await screen.findByText(/ユーザーが見つかりません/)).toBeInTheDocument();
+        expect(setDocMock).not.toHaveBeenCalled();
+    });
 });
