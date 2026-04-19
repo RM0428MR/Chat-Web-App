@@ -2,11 +2,19 @@ import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { UIState, ThemeMode, Toast, ToastId, asToastId } from "../Types";
 
 const getInitialTheme = (): ThemeMode => {
-    const stored = localStorage.getItem("theme");
-    if (stored === "light" || stored === "dark") return stored;
-    return window.matchMedia("(prefers-color-scheme: light)").matches
-        ? "light"
-        : "dark";
+    if (typeof localStorage !== "undefined") {
+        const stored = localStorage.getItem("theme");
+        if (stored === "light" || stored === "dark") return stored;
+    }
+    if (
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function"
+    ) {
+        return window.matchMedia("(prefers-color-scheme: light)").matches
+            ? "light"
+            : "dark";
+    }
+    return "dark";
 };
 
 const initialState: UIState = {

@@ -7,9 +7,11 @@ import App from "./App";
 import "./styles/_tokens.scss";
 import "./index.scss";
 
-const root = ReactDOM.createRoot(
-    document.getElementById("root") as HTMLElement
-);
+const rootEl = document.getElementById("root");
+if (!rootEl) {
+    throw new Error("Root element #root not found in DOM");
+}
+const root = ReactDOM.createRoot(rootEl);
 root.render(
     <React.StrictMode>
         <Provider store={store}>

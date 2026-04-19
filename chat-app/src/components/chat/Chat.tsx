@@ -32,6 +32,7 @@ import useChatScroll from "../../hooks/useChatScroll";
 import useMessageActions from "../../hooks/useMessageActions";
 import useChannelMeta from "../../hooks/useChannelMeta";
 import useFileAttachments from "../../hooks/useFileAttachments";
+import usePinnedMessages from "../../hooks/usePinnedMessages";
 import { addToast } from "../../features/uiSlice";
 import type { MessageDocument } from "../../Types";
 import {
@@ -104,6 +105,7 @@ const Chat = ({
         useChatScroll({ messages, loadMore, loadingMore, hasMore, loading });
 
     const { memberMap, channelIsPublic } = useChannelMeta(channelId);
+    const { pinnedMessages, loading: pinnedMessagesLoading } = usePinnedMessages();
 
     const {
         pendingFiles,
@@ -443,6 +445,8 @@ const Chat = ({
                 channelIsPublic={channelIsPublic}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                pinnedMessages={pinnedMessages}
+                pinnedMessagesLoading={pinnedMessagesLoading}
                 showPinnedMessages={showPinnedMessages}
                 onTogglePinnedMessages={() => setShowPinnedMessages((prev) => !prev)}
                 onUnpinMessage={(messageId) => handlePinMessage(messageId, false)}

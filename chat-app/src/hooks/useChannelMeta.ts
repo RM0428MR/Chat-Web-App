@@ -35,9 +35,14 @@ export default function useChannelMeta(
             channelRef,
             (snapshot) => {
                 const data = snapshot.data();
-                setMemberMap(
-                    (data?.members as Record<string, boolean>) ?? undefined,
-                );
+                const next =
+                    (data?.members as Record<string, boolean>) ?? undefined;
+                setMemberMap((prev) => {
+                    if (JSON.stringify(prev) === JSON.stringify(next)) {
+                        return prev;
+                    }
+                    return next;
+                });
                 setChannelIsPublic(data?.isPublic === true);
             },
             (err) => {

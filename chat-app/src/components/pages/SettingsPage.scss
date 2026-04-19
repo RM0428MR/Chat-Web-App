@@ -82,9 +82,10 @@
       font-size: var(--font-size-md);
       font-family: var(--font-family-base);
 
-      &:focus {
+      &:focus-visible {
         border-color: var(--color-accent-primary);
-        outline: none;
+        outline: 2px solid var(--color-accent-primary);
+        outline-offset: 2px;
       }
     }
 

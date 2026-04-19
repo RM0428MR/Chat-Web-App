@@ -156,7 +156,7 @@
     border-radius: 18px;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.14);
+    box-shadow: var(--shadow-elevated);
 
     .sidebarAccount {
       display: flex;

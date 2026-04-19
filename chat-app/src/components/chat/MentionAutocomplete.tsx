@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, memo } from "react";
+import { useEffect, useMemo, useRef, useCallback, memo } from "react";
 import { Avatar } from "@mui/material";
 import { UserInfo } from "../../hooks/useUsers";
 import "./MentionAutocomplete.scss";
@@ -16,11 +16,12 @@ const MAX_SUGGESTIONS = 5;
 const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, onSelect }: Props) => {
     const listRef = useRef<HTMLUListElement>(null);
 
-    const filtered = users
-        .filter((u) =>
-            u.displayName.toLowerCase().includes(queryText.toLowerCase())
-        )
-        .slice(0, MAX_SUGGESTIONS);
+    const filtered = useMemo(() => {
+        const lower = queryText.toLowerCase();
+        return users
+            .filter((u) => u.displayName.toLowerCase().includes(lower))
+            .slice(0, MAX_SUGGESTIONS);
+    }, [users, queryText]);
 
     // Scroll selected item into view
     useEffect(() => {
@@ -40,8 +41,13 @@ const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, on
     if (!visible || filtered.length === 0) return null;
 
     return (
-        <div className="mentionAutocomplete" role="listbox" aria-label="メンション候補">
-            <ul ref={listRef} className="mentionAutocompleteList">
+        <div className="mentionAutocomplete">
+            <ul
+                ref={listRef}
+                className="mentionAutocompleteList"
+                role="listbox"
+                aria-label="メンション候補"
+            >
                 {filtered.map((user, index) => (
                     <li
                         key={user.uid}

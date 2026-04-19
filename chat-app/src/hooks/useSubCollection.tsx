@@ -103,7 +103,7 @@ const useSubCollection = (
     /** リアルタイムリスナーで取得した生の QueryDocumentSnapshot を保持 */
     const latestRawSnapshotsRef = useRef<QueryDocumentSnapshot<DocumentData>[]>([]);
 
-    // チャンネル変更時にリセット
+    // リアルタイムリスナー: 最新 PAGE_SIZE 件を監視
     useEffect(() => {
         setLatestMessages([]);
         setOlderMessages([]);
@@ -111,18 +111,13 @@ const useSubCollection = (
         setError(null);
         oldestSnapshotRef.current = null;
         latestRawSnapshotsRef.current = [];
-    }, [channelId]);
 
-    // リアルタイムリスナー: 最新 PAGE_SIZE 件を監視
-    useEffect(() => {
         if (!channelId) {
-            setLatestMessages([]);
             setLoading(false);
             return;
         }
 
         setLoading(true);
-        setError(null);
 
         const latestQuery = buildMessagesQuery(
             collectionName,

@@ -159,7 +159,7 @@ const createLazyFirebaseProxy = <T extends object>(
 export const auth: Auth = createLazyFirebaseProxy(() => _auth, "Auth");
 export const db: Firestore = createLazyFirebaseProxy(() => _db, "Firestore");
 export const storage: FirebaseStorage = createLazyFirebaseProxy(() => _storage, "Storage");
-export const appCheck = _appCheck;
+export const appCheck: AppCheck | null = _appCheck;
 
 export const provider = new GoogleAuthProvider();
 // 既存セッションに引きずられない・state 不整合を避けるため明示で選択画面を出す
