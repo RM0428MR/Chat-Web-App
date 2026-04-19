@@ -47,8 +47,12 @@ export const saveReadState = (userId: string, nextState: ReadState) => {
         return;
     }
 
-    window.localStorage.setItem(getStorageKey(userId), JSON.stringify(nextState));
-    window.dispatchEvent(new Event(READ_STATE_CHANGED_EVENT));
+    try {
+        window.localStorage.setItem(getStorageKey(userId), JSON.stringify(nextState));
+        window.dispatchEvent(new Event(READ_STATE_CHANGED_EVENT));
+    } catch (err) {
+        reportError(err, "channelReadState.saveReadState", { userId });
+    }
 };
 
 const resolveReadTimestamp = (

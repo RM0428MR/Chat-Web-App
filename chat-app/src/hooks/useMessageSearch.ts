@@ -20,7 +20,7 @@ const useMessageSearch = (messages: MessageDocument[]): UseMessageSearchResult =
     );
 
     const filteredMessages = useMemo(() => {
-        if (!deferredQuery.trim()) return messages;
+        if (!deferredQuery.trim()) return searchableMessages;
         const lower = deferredQuery.trim().toLowerCase();
         return searchableMessages.filter(
             (msg) =>
@@ -28,7 +28,7 @@ const useMessageSearch = (messages: MessageDocument[]): UseMessageSearchResult =
                 (msg.text.toLowerCase().includes(lower) ||
                     msg.author.displayName.toLowerCase().includes(lower))
         );
-    }, [messages, searchableMessages, deferredQuery]);
+    }, [searchableMessages, deferredQuery]);
 
     return { query, setQuery, filteredMessages, isFiltering };
 };

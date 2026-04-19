@@ -12,7 +12,8 @@ import useChannels from "../../hooks/useChannels";
 import useUserDirectory from "../../hooks/useUserDirectory";
 import useUnreadChannels from "../../hooks/useUnreadChannels";
 import useMarkAsRead from "../../hooks/useMarkAsRead";
-import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
+import { addToast, setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
+import { reportError } from "../../utils/reportError";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
 import CreateDMModal from "../modal/CreateDMModal";
@@ -159,7 +160,19 @@ const Sidebar = ({
                         <div className="sidebarAccount">
                             <button
                                 className="sidebarAvatarButton"
-                                onClick={() => auth.signOut()}
+                                onClick={async () => {
+                                    try {
+                                        await auth.signOut();
+                                    } catch (err) {
+                                        reportError(err, "Sidebar.signOut");
+                                        dispatch(
+                                            addToast({
+                                                kind: "error",
+                                                message: "ログアウトに失敗しました。",
+                                            })
+                                        );
+                                    }
+                                }}
                                 aria-label="ログアウト"
                                 type="button"
                             >

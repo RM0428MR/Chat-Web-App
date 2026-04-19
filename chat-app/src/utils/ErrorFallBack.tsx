@@ -1,10 +1,13 @@
+import { useEffect } from "react";
 import { FallbackProps } from "react-error-boundary";
 import "./ErrorFallBack.scss";
 import { reportError } from "./reportError";
 
 export const ErrorFallBack = ({ error, resetErrorBoundary }: FallbackProps) => {
     // ErrorBoundary が捕捉した時点で外部シンク (Sentry 等) に通知する。
-    reportError(error, "ErrorFallBack");
+    useEffect(() => {
+        reportError(error, "ErrorFallBack");
+    }, [error]);
 
     const handleReload = () => {
         if (typeof window !== "undefined") {

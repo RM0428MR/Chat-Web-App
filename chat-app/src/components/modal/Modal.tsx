@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useId, useRef, useCallback } from "react";
 import "./Modal.scss";
 
 type Props = {
@@ -20,6 +20,7 @@ const Modal = ({
 }: Props) => {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const previousFocusRef = useRef<HTMLElement | null>(null);
+    const titleId = useId();
 
     useEffect(() => {
         const dialog = dialogRef.current;
@@ -80,11 +81,11 @@ const Modal = ({
             onClick={handleBackdropClick}
             onCancel={handleCancel}
             aria-modal="true"
-            aria-labelledby="modal-title"
+            aria-labelledby={titleId}
         >
             <div className="modalContent">
                 <div className="modalHeader">
-                    <h2 id="modal-title">{title}</h2>
+                    <h2 id={titleId}>{title}</h2>
                     <button
                         className="modalClose"
                         onClick={onClose}

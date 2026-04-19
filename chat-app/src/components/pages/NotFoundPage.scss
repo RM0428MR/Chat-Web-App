@@ -22,7 +22,7 @@
   .notFoundLink {
     padding: var(--space-3) var(--space-5);
     background-color: var(--color-accent-primary);
-    color: #fff;
+    color: var(--color-text-on-accent);
     border-radius: var(--radius-md);
     text-decoration: none;
     font-weight: var(--font-weight-medium);

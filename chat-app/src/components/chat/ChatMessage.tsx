@@ -55,7 +55,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
     const [fullTextLoading, setFullTextLoading] = useState(false);
     const [textFileContent, setTextFileContent] = useState<string | null>(null);
     const [textFileModalOpen, setTextFileModalOpen] = useState(false);
-    const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(new Set());
+    const [revealedSpoilers, setRevealedSpoilers] = useState<Set<string>>(new Set());
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const lightboxImageRef = useRef<HTMLImageElement>(null);
     const channelId = useAppSelector((state) => state.channel.channelId);
@@ -370,9 +370,9 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                 )}
                 {doc.attachments && doc.attachments.length > 0 && (
                     <div className="messageAttachments">
-                        {doc.attachments.map((att, i) => {
+                        {doc.attachments.map((att) => {
                             const isSpoiler = att.spoiler === true;
-                            const isRevealed = revealedSpoilers.has(i);
+                            const isRevealed = revealedSpoilers.has(att.url);
                             const hasSafeUrl = isSafeAttachmentUrl(att.url);
 
                             if (att.type.startsWith("image/")) {
@@ -381,14 +381,14 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                                         return;
                                     }
                                     if (isSpoiler && !isRevealed) {
-                                        setRevealedSpoilers((prev) => new Set(prev).add(i));
+                                        setRevealedSpoilers((prev) => new Set(prev).add(att.url));
                                     } else {
                                         setLightboxUrl(att.url);
                                     }
                                 };
 
                                 return (
-                                    <div key={i} className="messageAttachmentWrapper">
+                                    <div key={att.url} className="messageAttachmentWrapper">
                                         <button
                                             type="button"
                                             className={`messageAttachmentImage${isSpoiler ? ` messageAttachmentSpoiler${isRevealed ? " messageAttachmentSpoiler--revealed" : ""}` : ""}`}
@@ -423,14 +423,14 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                             }
 
                             return (
-                                <div key={i} className="messageAttachmentFile">
+                                <div key={att.url} className="messageAttachmentFile">
                                     <InsertDriveFileIcon fontSize="small" />
                                     <span className="messageAttachmentFileName">
                                         {isSpoiler && !isRevealed ? (
                                             <button
                                                 type="button"
                                                 className="messageAttachmentSpoilerReveal"
-                                                onClick={() => setRevealedSpoilers((prev) => new Set(prev).add(i))}
+                                                onClick={() => setRevealedSpoilers((prev) => new Set(prev).add(att.url))}
                                             >
                                                 ネタバレファイル
                                             </button>

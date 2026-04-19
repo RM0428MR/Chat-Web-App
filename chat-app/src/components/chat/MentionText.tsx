@@ -1,13 +1,12 @@
 import { memo, type ReactNode } from "react";
 
-const MENTION_REGEX = /(^|\s)@([\p{L}\p{N}_]+)/gu;
-
 const highlightMentions = (text: string): ReactNode[] => {
+    const regex = /(^|\s)@([\p{L}\p{N}_]+)/gu;
     const parts: ReactNode[] = [];
     let lastIndex = 0;
     let match: RegExpExecArray | null;
 
-    while ((match = MENTION_REGEX.exec(text)) !== null) {
+    while ((match = regex.exec(text)) !== null) {
         const prefix = match[1] ?? "";
         const body = match[2] ?? "";
         const start = match.index + prefix.length;

@@ -8,6 +8,16 @@ export const triggerDownload = (
     filename: string,
     options: DownloadOptions = {},
 ): void => {
+    let protocol = "";
+    try {
+        protocol = new URL(href).protocol;
+    } catch {
+        protocol = href.startsWith("blob:") ? "blob:" : "";
+    }
+    if (protocol !== "https:" && protocol !== "blob:") {
+        return;
+    }
+
     const a = document.createElement("a");
     a.href = href;
     a.download = filename;

@@ -5,7 +5,7 @@ import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import SearchIcon from "@mui/icons-material/Search";
 import PinnedMessages from "./PinnedMessages";
 import MemberList from "./MemberList";
-import usePinnedMessages from "../../hooks/usePinnedMessages";
+import type { MessageDocument } from "../../Types";
 
 type Props = {
     channelName: string | null;
@@ -15,6 +15,8 @@ type Props = {
     channelIsPublic: boolean;
     searchQuery: string;
     onSearchChange: (query: string) => void;
+    pinnedMessages: MessageDocument[];
+    pinnedMessagesLoading: boolean;
     showPinnedMessages: boolean;
     onTogglePinnedMessages: () => void;
     onUnpinMessage: (messageId: string) => void;
@@ -33,6 +35,8 @@ const ChatHeader = ({
     channelIsPublic,
     searchQuery,
     onSearchChange,
+    pinnedMessages,
+    pinnedMessagesLoading,
     showPinnedMessages,
     onTogglePinnedMessages,
     onUnpinMessage,
@@ -42,13 +46,12 @@ const ChatHeader = ({
     showBackButton,
     onBack,
 }: Props) => {
-    const { pinnedMessages } = usePinnedMessages();
     const hasActiveChannel = Boolean(channelId);
 
     return (
         <header className="chatHeader">
             <div className="chatHeaderLeft">
-                {showBackButton && (
+                {showBackButton && onBack && (
                     <button
                         className="chatHeaderBackButton"
                         onClick={onBack}
@@ -84,6 +87,8 @@ const ChatHeader = ({
                     </button>
                     {showPinnedMessages && (
                         <PinnedMessages
+                            pinnedMessages={pinnedMessages}
+                            loading={pinnedMessagesLoading}
                             onUnpin={onUnpinMessage}
                             onClose={onTogglePinnedMessages}
                             onNavigate={onNavigateToMessage}

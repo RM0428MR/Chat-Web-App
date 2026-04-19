@@ -9,14 +9,10 @@ const ToastContainer = () => {
 
     useEffect(() => {
         if (toasts.length === 0) return;
-
-        const latest = toasts[toasts.length - 1];
-        if (!latest) return;
-        const timer = setTimeout(() => {
-            dispatch(removeToast(latest.id));
-        }, 5000);
-
-        return () => clearTimeout(timer);
+        const timers = toasts.map((toast) =>
+            setTimeout(() => dispatch(removeToast(toast.id)), 5000)
+        );
+        return () => timers.forEach(clearTimeout);
     }, [toasts, dispatch]);
 
     if (toasts.length === 0) return null;
