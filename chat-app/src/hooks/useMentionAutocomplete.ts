@@ -2,6 +2,28 @@ import { useCallback, useRef, useState, type KeyboardEvent, type RefObject } fro
 import type { UserInfo } from "./useUsers";
 import { MAX_SUGGESTIONS } from "../components/chat/MentionAutocomplete";
 
+/**
+ * `@displayName` が `finalText` の中に「メンショントークン」として残っているか。
+ * 単純な substring では `@Ali` が `@Alice` の前方一致で誤検出されるため、
+ * トークンの前後が空白 / 文字列端であることを要求する。
+ */
+const hasMentionToken = (finalText: string, displayName: string): boolean => {
+    const needle = `@${displayName}`;
+    let from = 0;
+    while (from <= finalText.length) {
+        const idx = finalText.indexOf(needle, from);
+        if (idx === -1) return false;
+        const before = idx === 0 ? "" : finalText[idx - 1];
+        const afterIdx = idx + needle.length;
+        const after = afterIdx >= finalText.length ? "" : finalText[afterIdx];
+        const beforeOk = before === "" || /\s/.test(before);
+        const afterOk = after === "" || /\s/.test(after);
+        if (beforeOk && afterOk) return true;
+        from = afterIdx;
+    }
+    return false;
+};
+
 interface UseMentionAutocompleteArgs {
     textareaRef: RefObject<HTMLTextAreaElement | null>;
     inputText: string;
@@ -158,7 +180,9 @@ export default function useMentionAutocomplete({
         const entries = Array.from(mentionedRef.current.entries());
         mentionedRef.current.clear();
         return entries
-            .filter(([, displayName]) => finalText.includes(`@${displayName}`))
+            .filter(([, displayName]) =>
+                hasMentionToken(finalText, displayName),
+            )
             .map(([uid]) => uid);
     }, []);
 
