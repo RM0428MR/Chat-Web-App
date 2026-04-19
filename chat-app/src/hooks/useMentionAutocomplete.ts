@@ -22,8 +22,12 @@ interface UseMentionAutocompleteResult {
         e: KeyboardEvent<HTMLTextAreaElement>,
         isComposing: boolean,
     ) => boolean;
-    /** 送信時に呼び出すと、これまでに選ばれた UID 配列を返してリセットする。*/
-    consumeMentionedUids: () => string[];
+    /**
+     * 送信時に呼び出すと、これまでに選ばれた UID のうち
+     * `finalText` 内にまだ `@displayName` が残っているものだけを返してリセットする。
+     * 候補を選んだ後に本文から `@xxx` を消されても誤って mention 通知が飛ばないようにする (REV-004)。
+     */
+    consumeMentionedUids: (finalText: string) => string[];
 }
 
 /**
@@ -43,7 +47,7 @@ export default function useMentionAutocomplete({
     const [mentionVisible, setMentionVisible] = useState(false);
     const [mentionIndex, setMentionIndex] = useState(0);
     const mentionStartRef = useRef<number | null>(null);
-    const mentionedUidsRef = useRef<Set<string>>(new Set());
+    const mentionedRef = useRef<Map<string, string>>(new Map());
 
     const detectMention = useCallback((textarea: HTMLTextAreaElement) => {
         const cursorPos = textarea.selectionStart;
@@ -86,7 +90,7 @@ export default function useMentionAutocomplete({
             const newText = before + mention + after;
 
             setInputText(newText);
-            mentionedUidsRef.current.add(user.uid);
+            mentionedRef.current.set(user.uid, user.displayName);
             setMentionVisible(false);
             mentionStartRef.current = null;
 
@@ -150,10 +154,12 @@ export default function useMentionAutocomplete({
         [mentionVisible, mentionIndex, getFilteredUsers, selectMention],
     );
 
-    const consumeMentionedUids = useCallback(() => {
-        const uids = Array.from(mentionedUidsRef.current);
-        mentionedUidsRef.current.clear();
-        return uids;
+    const consumeMentionedUids = useCallback((finalText: string) => {
+        const entries = Array.from(mentionedRef.current.entries());
+        mentionedRef.current.clear();
+        return entries
+            .filter(([, displayName]) => finalText.includes(`@${displayName}`))
+            .map(([uid]) => uid);
     }, []);
 
     return {
