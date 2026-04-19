@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import reducer, { setChannelInfo } from "./channelSlice";
+import { channelReducer as reducer, setChannelInfo } from "./channelSlice";
 
 describe("channelSlice", () => {
     it("stores the selected channel information", () => {

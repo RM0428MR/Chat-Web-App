@@ -3,21 +3,30 @@ import { doc, setDoc, deleteDoc, collection, onSnapshot, Timestamp } from "fireb
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { reportError } from "../utils/reportError";
+import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
 const TYPING_TIMEOUT = 3000;
 const TYPING_DEBOUNCE = 2000;
 const STALE_THRESHOLD = 10000;
 
-interface TypingUser {
+export type TypingUser = {
     uid: string;
     displayName: string;
-}
+};
 
-export default function useTypingIndicator(channelId: string | null) {
+export function useTypingIndicator(channelId: string | null) {
     const user = useAppSelector((state) => state.user.user);
     const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
     const lastTypingRef = useRef<number>(0);
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+    // clearTyping 内部で毎 render の最新値を読むための ref。
+    // channelId / user を同じ ref に同期し、useEffect で個別更新する実装を廃止。
+    const latestRef = useRef<{ channelId: string | null; uid: string | null }>({
+        channelId,
+        uid: user?.uid ?? null,
+    });
+    latestRef.current = { channelId, uid: user?.uid ?? null };
 
     // Listen to typing subcollection
     useEffect(() => {
@@ -26,7 +35,12 @@ export default function useTypingIndicator(channelId: string | null) {
             return;
         }
 
-        const typingRef = collection(db, "channels", channelId, "typing");
+        const typingRef = collection(
+            db,
+            FIRESTORE_PATHS.CHANNELS,
+            channelId,
+            FIRESTORE_PATHS.TYPING,
+        );
         const unsub = onSnapshot(
             typingRef,
             (snapshot) => {
@@ -50,16 +64,6 @@ export default function useTypingIndicator(channelId: string | null) {
         return unsub;
     }, [channelId, user?.uid]);
 
-    // channelId / user を ref で持ち、unmount cleanup が stale closure にならないようにする
-    const channelIdRef = useRef(channelId);
-    const userUidRef = useRef(user?.uid ?? null);
-    useEffect(() => {
-        channelIdRef.current = channelId;
-    }, [channelId]);
-    useEffect(() => {
-        userUidRef.current = user?.uid ?? null;
-    }, [user?.uid]);
-
     // Send typing status (debounced)
     const sendTyping = useCallback(() => {
         if (!channelId || !user) return;
@@ -67,7 +71,13 @@ export default function useTypingIndicator(channelId: string | null) {
         if (now - lastTypingRef.current < TYPING_DEBOUNCE) return;
         lastTypingRef.current = now;
 
-        const typingDoc = doc(db, "channels", channelId, "typing", user.uid);
+        const typingDoc = doc(
+            db,
+            FIRESTORE_PATHS.CHANNELS,
+            channelId,
+            FIRESTORE_PATHS.TYPING,
+            user.uid,
+        );
         setDoc(typingDoc, {
             displayName: user.displayName ?? "不明",
             timestamp: Timestamp.now(),
@@ -83,17 +93,22 @@ export default function useTypingIndicator(channelId: string | null) {
         }, TYPING_TIMEOUT);
     }, [channelId, user]);
 
-    // Clear typing status
+    // Clear typing status — unmount / channel 切替で呼ばれるので latestRef を参照する。
     const clearTyping = useCallback(() => {
-        const ch = channelIdRef.current;
-        const uid = userUidRef.current;
+        const { channelId: ch, uid } = latestRef.current;
         if (timeoutRef.current) {
             clearTimeout(timeoutRef.current);
             timeoutRef.current = undefined;
         }
         lastTypingRef.current = 0;
         if (!ch || !uid) return;
-        const typingDoc = doc(db, "channels", ch, "typing", uid);
+        const typingDoc = doc(
+            db,
+            FIRESTORE_PATHS.CHANNELS,
+            ch,
+            FIRESTORE_PATHS.TYPING,
+            uid,
+        );
         deleteDoc(typingDoc).catch((err) => {
             reportError(err, "useTypingIndicator.clearTyping", { channelId: ch, uid });
         });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const DRAFT_PREFIX = "chat-draft-";
 
-const useDraft = (channelId: string | null): [string, (v: string) => void] => {
+export const useDraft = (channelId: string | null): [string, (v: string) => void] => {
     const key = channelId ? `${DRAFT_PREFIX}${channelId}` : null;
 
     const [value, setValue] = useState(() => {
@@ -35,5 +35,3 @@ const useDraft = (channelId: string | null): [string, (v: string) => void] => {
 
     return [value, setDraft];
 };
-
-export default useDraft;

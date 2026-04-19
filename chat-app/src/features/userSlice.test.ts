@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import reducer, {
+import {
+    userReducer as reducer,
     login,
     logout,
     selectAuthUser,

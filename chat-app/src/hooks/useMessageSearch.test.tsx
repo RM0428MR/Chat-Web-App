@@ -1,6 +1,6 @@
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import useMessageSearch from "./useMessageSearch";
+import { useMessageSearch } from "./useMessageSearch";
 import type { MessageDocument } from "../Types";
 
 const buildMessage = (

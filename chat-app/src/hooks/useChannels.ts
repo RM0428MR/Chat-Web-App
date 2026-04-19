@@ -11,12 +11,13 @@ import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { ChannelDocument } from "../Types";
 import { reportError } from "../utils/reportError";
+import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
-interface UseChannelsResult {
+type UseChannelsResult = {
     documents: ChannelDocument[];
     loading: boolean;
     error: string | null;
-}
+};
 
 const toChannelDocument = (
     id: string,
@@ -43,7 +44,7 @@ const sortChannels = (channels: ChannelDocument[]) =>
             return bTime - aTime;
         });
 
-const useChannels = (): UseChannelsResult => {
+export const useChannels = (): UseChannelsResult => {
     const [documents, setDocuments] = useState<ChannelDocument[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -60,7 +61,7 @@ const useChannels = (): UseChannelsResult => {
         setLoading(true);
         setError(null);
 
-        const collectionRef = collection(db, "channels");
+        const collectionRef = collection(db, FIRESTORE_PATHS.CHANNELS);
         const publicQuery = query(collectionRef, where("isPublic", "==", true));
         const memberQuery = query(
             collectionRef,
@@ -131,5 +132,3 @@ const useChannels = (): UseChannelsResult => {
 
     return { documents, loading, error };
 };
-
-export default useChannels;

@@ -1,4 +1,4 @@
-import { memo, useState, useCallback, useMemo, useRef, type ReactNode } from "react";
+import { memo, useCallback, useState, useMemo, useRef, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
@@ -14,53 +14,79 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import DownloadIcon from "@mui/icons-material/Download";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import { ref as storageRef, getBlob } from "firebase/storage";
 import { MessageDocument } from "../../Types";
-import { storage } from "../../firebase";
-import ReactionPicker from "./ReactionPicker";
-import ReactionBar from "./ReactionBar";
-import MentionText from "./MentionText";
-import useReactions from "../../hooks/useReactions";
-import { useAppSelector } from "../../app/hooks";
-import { reportError } from "../../utils/reportError";
+import { ReactionPicker } from "./ReactionPicker";
+import { ReactionBar } from "./ReactionBar";
+import { MentionText } from "./MentionText";
+import { useMessageEdit } from "../../hooks/useMessageEdit";
+import { useTextFilePreview, isSafeAttachmentUrl } from "../../hooks/useTextFilePreview";
+import { deriveReactions } from "../../utils/deriveReactions";
 import { formatFileSize } from "../../utils/formatFileSize";
-import { triggerDownload } from "../../utils/triggerDownload";
-import Modal from "../modal/Modal";
+import { Modal } from "../modal/Modal";
 
-const isSafeAttachmentUrl = (url: string) => {
-    try {
-        const parsed = new URL(url);
-        return parsed.protocol === "https:";
-    } catch {
-        return false;
-    }
-};
-
-type Props = {
+type ChatMessageProps = {
     message: MessageDocument;
     isOwn: boolean;
+    currentUserId: string;
+    onToggleReaction: (messageId: string, emoji: string, hasReacted: boolean) => void;
     onEdit: (message: MessageDocument, newText: string) => void;
     onDelete: (message: MessageDocument) => void;
     onPin: (messageId: string, pinned: boolean) => void;
     onReply: (message: MessageDocument) => void;
 };
 
-const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onReply }: Props) => {
-    const [editing, setEditing] = useState(false);
-    const [editText, setEditText] = useState(doc.text);
-    const [editLoading, setEditLoading] = useState(false);
+export const ChatMessage = memo(({
+    message: doc,
+    isOwn,
+    currentUserId,
+    onToggleReaction,
+    onEdit,
+    onDelete,
+    onPin,
+    onReply,
+}: ChatMessageProps) => {
     const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
-    const [textExpanded, setTextExpanded] = useState(false);
-    const [fullText, setFullText] = useState<string | null>(null);
-    const [fullTextLoading, setFullTextLoading] = useState(false);
-    const [textFileContent, setTextFileContent] = useState<string | null>(null);
-    const [textFileModalOpen, setTextFileModalOpen] = useState(false);
     const [revealedSpoilers, setRevealedSpoilers] = useState<Set<string>>(new Set());
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const lightboxImageRef = useRef<HTMLImageElement>(null);
-    const channelId = useAppSelector((state) => state.channel.channelId);
-    const user = useAppSelector((state) => state.user.user);
-    const { reactions, toggleReaction } = useReactions(channelId, doc.id, doc.reactions);
+    const reactions = useMemo(() => deriveReactions(doc.reactions), [doc.reactions]);
+    const handleToggleReaction = useCallback(
+        (emoji: string) => {
+            const hasReacted =
+                doc.reactions?.[currentUserId]?.includes(emoji) ?? false;
+            onToggleReaction(doc.id, emoji, hasReacted);
+        },
+        [doc.id, doc.reactions, currentUserId, onToggleReaction],
+    );
+    const {
+        textExpanded,
+        fullText,
+        fullTextLoading,
+        textFileContent,
+        textFileModalOpen,
+        closeTextFileModal,
+        handleExpandToggle,
+        handleViewTextFile,
+        handleDownload,
+        ensureFullText,
+    } = useTextFilePreview({
+        messageId: doc.id,
+        textFileUrl: doc.textFileUrl,
+    });
+    const {
+        editing,
+        editText,
+        editLoading,
+        setEditText,
+        handleEditSubmit,
+        handleEditKeyDown,
+        handleStartEditing,
+        handleEditCancel,
+    } = useMessageEdit({
+        message: doc,
+        onEdit,
+        ensureFullText,
+    });
 
     const markdownComponents = useMemo(() => ({
         a: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { children?: ReactNode }) => (
@@ -87,136 +113,6 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
     const isoTimestamp = doc.createdAt
         ? doc.createdAt.toDate().toISOString()
         : undefined;
-
-    const getFileBlob = useCallback(async (url: string) => {
-        if (!isSafeAttachmentUrl(url)) {
-            throw new Error("invalid attachment url");
-        }
-        try {
-            return await getBlob(storageRef(storage, url));
-        } catch (err) {
-            reportError(err, "ChatMessage.getFileBlob.storage", {
-                messageId: doc.id,
-                url,
-            });
-            const res = await fetch(url);
-            if (!res.ok) {
-                throw new Error(`failed to fetch file: ${res.status}`);
-            }
-            return res.blob();
-        }
-    }, [doc.id]);
-
-    const fetchTextContent = useCallback(async (url: string) => {
-        const blob = await getFileBlob(url);
-        return blob.text();
-    }, [getFileBlob]);
-
-    const fetchFullText = useCallback(async () => {
-        if (!doc.textFileUrl || fullText !== null) return;
-        setFullTextLoading(true);
-        try {
-            const text = await fetchTextContent(doc.textFileUrl);
-            setFullText(text);
-        } catch (err) {
-            reportError(err, "ChatMessage.fetchFullText", {
-                messageId: doc.id,
-                textFileUrl: doc.textFileUrl,
-            });
-            setFullText("全文の取得に失敗しました。");
-        } finally {
-            setFullTextLoading(false);
-        }
-    }, [doc.textFileUrl, fetchTextContent, fullText]);
-
-    const handleExpandToggle = useCallback(() => {
-        if (!textExpanded && fullText === null) {
-            fetchFullText();
-        }
-        setTextExpanded((prev) => !prev);
-    }, [textExpanded, fullText, fetchFullText]);
-
-    const handleViewTextFile = useCallback(async () => {
-        if (!doc.textFileUrl) return;
-        if (textFileContent !== null) {
-            setLightboxUrl(null);
-            setTextFileModalOpen(true);
-            return;
-        }
-        try {
-            const text = await fetchTextContent(doc.textFileUrl);
-            setTextFileContent(text);
-            setTextFileModalOpen(true);
-        } catch (err) {
-            reportError(err, "ChatMessage.handleViewTextFile", {
-                messageId: doc.id,
-                textFileUrl: doc.textFileUrl,
-            });
-            setTextFileContent("ファイルの取得に失敗しました。");
-            setTextFileModalOpen(true);
-        }
-    }, [doc.textFileUrl, fetchTextContent, textFileContent]);
-
-    const handleDownload = useCallback(async (url: string, filename: string) => {
-        try {
-            const blob = await getFileBlob(url);
-            const blobUrl = URL.createObjectURL(blob);
-            triggerDownload(blobUrl, filename, { revokeAfter: true });
-        } catch (err) {
-            reportError(err, "ChatMessage.handleDownload", {
-                messageId: doc.id,
-                filename,
-                url,
-            });
-            if (!isSafeAttachmentUrl(url)) {
-                return;
-            }
-            triggerDownload(url, filename, { openInNewTab: true });
-        }
-    }, [doc.id, getFileBlob]);
-
-    const handleEditSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        const trimmed = editText.trim();
-        const originalText = doc.textFileUrl ? fullText ?? doc.text : doc.text;
-        if (trimmed && trimmed !== originalText) {
-            onEdit(doc, trimmed);
-        }
-        setEditing(false);
-    };
-
-    const handleEditKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === "Escape") {
-            setEditText(doc.text);
-            setEditing(false);
-        }
-    };
-
-    const handleStartEditing = useCallback(async () => {
-        if (editing || editLoading) return;
-
-        if (!doc.textFileUrl) {
-            setEditText(doc.text);
-            setEditing(true);
-            return;
-        }
-
-        setEditLoading(true);
-        try {
-            const nextText = fullText ?? await fetchTextContent(doc.textFileUrl);
-            setFullText(nextText);
-            setEditText(nextText);
-        } catch (err) {
-            reportError(err, "ChatMessage.handleStartEditing", {
-                messageId: doc.id,
-                textFileUrl: doc.textFileUrl,
-            });
-            setEditText(doc.text);
-        } finally {
-            setEditLoading(false);
-            setEditing(true);
-        }
-    }, [doc.text, doc.textFileUrl, editLoading, editing, fetchTextContent, fullText]);
 
     if (doc.deleted) {
         return null;
@@ -269,10 +165,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                             <button
                                 type="button"
                                 className="messageEditCancel"
-                                onClick={() => {
-                                    setEditText(doc.text);
-                                    setEditing(false);
-                                }}
+                                onClick={handleEditCancel}
                             >
                                 キャンセル
                             </button>
@@ -455,13 +348,13 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
                 )}
                 <ReactionBar
                     reactions={reactions}
-                    currentUserId={user?.uid ?? ""}
-                    onToggle={toggleReaction}
+                    currentUserId={currentUserId}
+                    onToggle={handleToggleReaction}
                 />
             </div>
             {!editing && (
                 <div className="messageActions">
-                    <ReactionPicker onSelect={toggleReaction} />
+                    <ReactionPicker onSelect={handleToggleReaction} />
                     <button
                         className="messageActionButton"
                         onClick={() => onReply(doc)}
@@ -545,7 +438,7 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
             <Modal
                 open={textFileModalOpen}
                 title="message.txt"
-                onClose={() => setTextFileModalOpen(false)}
+                onClose={closeTextFileModal}
                 size="lg"
             >
                 <pre className="messageTextFileModalBody">{textFileContent ?? ""}</pre>
@@ -555,5 +448,3 @@ const ChatMessage = memo(({ message: doc, isOwn, onEdit, onDelete, onPin, onRepl
 });
 
 ChatMessage.displayName = "ChatMessage";
-
-export default ChatMessage;

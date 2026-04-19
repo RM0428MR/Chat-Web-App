@@ -32,7 +32,7 @@ vi.mock("../features/uiSlice", () => ({
     addToast: (payload: unknown) => ({ type: "ui/addToast", payload }),
 }));
 
-import useChannelMeta from "./useChannelMeta";
+import { useChannelMeta } from "./useChannelMeta";
 
 const buildSnapshot = (data: Record<string, unknown> | undefined): DocumentSnapshot<DocumentData> =>
     ({
@@ -92,6 +92,41 @@ describe("useChannelMeta", () => {
             observer?.(buildSnapshot({ members: { u1: true }, isPublic: false }));
         });
         // Structurally equal → reference must be preserved to avoid downstream re-subscription loops.
+        expect(result.current.memberMap).toBe(firstRef);
+    });
+
+    it("keeps the memberMap reference when only key order differs", async () => {
+        let observer: SnapshotObserver | null = null;
+        onSnapshotMock.mockImplementation((_ref, next: SnapshotObserver) => {
+            observer = next;
+            return () => {};
+        });
+
+        const { result } = renderHook(() => useChannelMeta("channel-1"));
+
+        act(() => {
+            observer?.(
+                buildSnapshot({
+                    members: { u1: true, u2: true },
+                    isPublic: false,
+                }),
+            );
+        });
+        await waitFor(() => {
+            expect(result.current.memberMap).toEqual({ u1: true, u2: true });
+        });
+        const firstRef = result.current.memberMap;
+
+        act(() => {
+            // Same members, reversed insertion order — JSON.stringify would
+            // have reported this as a change.
+            observer?.(
+                buildSnapshot({
+                    members: { u2: true, u1: true },
+                    isPublic: false,
+                }),
+            );
+        });
         expect(result.current.memberMap).toBe(firstRef);
     });
 

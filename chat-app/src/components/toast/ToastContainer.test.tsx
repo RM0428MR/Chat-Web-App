@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ToastContainer from "./ToastContainer";
-import uiReducer, { addToast } from "../../features/uiSlice";
+import { ToastContainer } from "./ToastContainer";
+import { uiReducer, addToast } from "../../features/uiSlice";
 
 const makeStore = () =>
     configureStore({

@@ -1,8 +1,11 @@
 import { Author, AuthorSchema } from "../Types";
 
-const FALLBACK_AUTHOR: Author = {
+/** displayName を解決できないケースで UI に出す既定文字列。 */
+export const FALLBACK_DISPLAY_NAME = "不明なユーザー";
+
+export const FALLBACK_AUTHOR: Author = {
     uid: "",
-    displayName: "不明なユーザー",
+    displayName: FALLBACK_DISPLAY_NAME,
     photoUrl: null,
 };
 

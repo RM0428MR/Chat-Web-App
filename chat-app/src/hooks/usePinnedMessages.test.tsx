@@ -41,7 +41,7 @@ vi.mock("../utils/parseAuthor", () => ({
 
 vi.mock("../utils/reportError", () => ({ reportError: vi.fn() }));
 
-import usePinnedMessages from "./usePinnedMessages";
+import { usePinnedMessages } from "./usePinnedMessages";
 
 const buildDoc = (
     id: string,

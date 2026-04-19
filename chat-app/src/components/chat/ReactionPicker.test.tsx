@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import ReactionPicker from "./ReactionPicker";
+import { ReactionPicker } from "./ReactionPicker";
 
 describe("ReactionPicker", () => {
     it("starts closed: only the toggle is visible", () => {

@@ -28,7 +28,7 @@ vi.mock("../app/hooks", () => ({
 
 vi.mock("../utils/reportError", () => ({ reportError: vi.fn() }));
 
-import useUserDirectory from "./useUserDirectory";
+import { useUserDirectory } from "./useUserDirectory";
 
 const buildDoc = (
     id: string,

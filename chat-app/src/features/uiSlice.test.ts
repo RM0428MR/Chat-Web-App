@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import reducer, {
+import {
+    uiReducer as reducer,
     setTheme,
     toggleTheme,
     setSidebarOpen,
@@ -47,6 +48,38 @@ describe("uiSlice", () => {
             const state = createInitialState({ theme: "dark" });
             reducer(state, setTheme("light"));
             expect(localStorage.setItem).toHaveBeenCalledWith("theme", "light");
+        });
+
+        it("does not throw when localStorage is unavailable (SSR/test)", () => {
+            const originalDescriptor = Object.getOwnPropertyDescriptor(
+                globalThis,
+                "localStorage"
+            );
+            Object.defineProperty(globalThis, "localStorage", {
+                configurable: true,
+                value: undefined,
+            });
+            try {
+                const state = createInitialState({ theme: "dark" });
+                expect(() => reducer(state, setTheme("light"))).not.toThrow();
+                expect(() => reducer(state, toggleTheme())).not.toThrow();
+            } finally {
+                if (originalDescriptor) {
+                    Object.defineProperty(
+                        globalThis,
+                        "localStorage",
+                        originalDescriptor
+                    );
+                }
+            }
+        });
+
+        it("swallows localStorage.setItem errors (private mode)", () => {
+            vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+                throw new Error("QuotaExceeded");
+            });
+            const state = createInitialState({ theme: "dark" });
+            expect(() => reducer(state, setTheme("light"))).not.toThrow();
         });
     });
 

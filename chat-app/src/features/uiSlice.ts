@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { UIState, ThemeMode, Toast, ToastId, asToastId } from "../Types";
+import { MAX_VISIBLE_TOASTS } from "../constants/ui";
 
 const getInitialTheme = (): ThemeMode => {
     if (typeof localStorage !== "undefined") {
@@ -15,6 +16,16 @@ const getInitialTheme = (): ThemeMode => {
             : "dark";
     }
     return "dark";
+};
+
+// SSR / テスト環境では localStorage が未定義の可能性があるため防御的にガードする。
+const persistTheme = (theme: ThemeMode) => {
+    if (typeof localStorage === "undefined") return;
+    try {
+        localStorage.setItem("theme", theme);
+    } catch {
+        // Safari プライベートモード等で setItem が失敗しても UI 状態は維持する。
+    }
 };
 
 const initialState: UIState = {
@@ -33,11 +44,11 @@ export const uiSlice = createSlice({
     reducers: {
         setTheme: (state, action: PayloadAction<ThemeMode>) => {
             state.theme = action.payload;
-            localStorage.setItem("theme", action.payload);
+            persistTheme(action.payload);
         },
         toggleTheme: (state) => {
             state.theme = state.theme === "dark" ? "light" : "dark";
-            localStorage.setItem("theme", state.theme);
+            persistTheme(state.theme);
         },
         setSidebarOpen: (state, action: PayloadAction<boolean>) => {
             state.sidebarOpen = action.payload;
@@ -51,7 +62,7 @@ export const uiSlice = createSlice({
         addToast: {
             reducer: (state, action: PayloadAction<Toast>) => {
                 state.toasts.push(action.payload);
-                if (state.toasts.length > 3) {
+                if (state.toasts.length > MAX_VISIBLE_TOASTS) {
                     state.toasts.shift();
                 }
             },
@@ -78,4 +89,4 @@ export const {
     removeToast,
 } = uiSlice.actions;
 
-export default uiSlice.reducer;
+export const uiReducer = uiSlice.reducer;

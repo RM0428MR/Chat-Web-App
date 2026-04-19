@@ -3,33 +3,33 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { MemoryRouter } from "react-router-dom";
-import Sidebar from "./Sidebar";
-import userReducer, { login } from "../../features/userSlice";
-import channelReducer from "../../features/channelSlice";
-import uiReducer from "../../features/uiSlice";
+import { Sidebar } from "./Sidebar";
+import { userReducer, login } from "../../features/userSlice";
+import { channelReducer } from "../../features/channelSlice";
+import { uiReducer } from "../../features/uiSlice";
 import type { ChannelDocument, UserDocument } from "../../Types";
 
 const channels: ChannelDocument[] = [];
 const users: UserDocument[] = [];
 
 vi.mock("../../hooks/useChannels", () => ({
-    default: () => ({ documents: channels, loading: false, error: null }),
+    useChannels: () => ({ documents: channels, loading: false, error: null }),
 }));
 
 vi.mock("../../hooks/useUserDirectory", () => ({
-    default: () => ({ documents: users, loading: false, error: null }),
+    useUserDirectory: () => ({ documents: users, loading: false, error: null }),
 }));
 
 vi.mock("../../hooks/useUnreadChannels", () => ({
-    default: () => new Set<string>(),
+    useUnreadChannels: () => new Set<string>(),
 }));
 
 vi.mock("../../hooks/useMarkAsRead", () => ({
-    default: () => vi.fn(),
+    useMarkAsRead: () => vi.fn(),
 }));
 
 vi.mock("../modal/CreateDMModal", () => ({
-    default: () => null,
+    CreateDMModal: () => null,
 }));
 
 vi.mock("../../firebase", () => ({

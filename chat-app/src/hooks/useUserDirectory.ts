@@ -4,19 +4,20 @@ import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { UserDocument } from "../Types";
 import { reportError } from "../utils/reportError";
+import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
-interface UseUserDirectoryResult {
+type UseUserDirectoryResult = {
     documents: UserDocument[];
     loading: boolean;
     error: string | null;
-}
+};
 
 const sortByDisplayName = (a: UserDocument, b: UserDocument) =>
     (a.displayName || a.id).localeCompare(b.displayName || b.id, "ja", {
         sensitivity: "base",
     });
 
-const useUserDirectory = (): UseUserDirectoryResult => {
+export const useUserDirectory = (): UseUserDirectoryResult => {
     const [documents, setDocuments] = useState<UserDocument[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -33,7 +34,7 @@ const useUserDirectory = (): UseUserDirectoryResult => {
         setLoading(true);
         setError(null);
 
-        const collectionRef = collection(db, "publicProfiles");
+        const collectionRef = collection(db, FIRESTORE_PATHS.PUBLIC_PROFILES);
         const collectionQuery = query(collectionRef);
 
         const unsubscribe = onSnapshot(
@@ -66,5 +67,3 @@ const useUserDirectory = (): UseUserDirectoryResult => {
 
     return { documents, loading, error };
 };
-
-export default useUserDirectory;

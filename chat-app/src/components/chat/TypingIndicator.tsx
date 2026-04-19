@@ -1,16 +1,12 @@
 import { memo } from "react";
 import "./TypingIndicator.scss";
+import type { TypingUser } from "../../hooks/useTypingIndicator";
 
-interface TypingUser {
-    uid: string;
-    displayName: string;
-}
-
-interface TypingIndicatorProps {
+type TypingIndicatorProps = {
     typingUsers: TypingUser[];
-}
+};
 
-const TypingIndicator = memo(({ typingUsers }: TypingIndicatorProps) => {
+export const TypingIndicator = memo(({ typingUsers }: TypingIndicatorProps) => {
     if (typingUsers.length === 0) return null;
 
     const names = typingUsers.map((u) => u.displayName);
@@ -32,5 +28,3 @@ const TypingIndicator = memo(({ typingUsers }: TypingIndicatorProps) => {
 });
 
 TypingIndicator.displayName = "TypingIndicator";
-
-export default TypingIndicator;

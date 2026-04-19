@@ -1,13 +1,19 @@
 import { useState, useRef } from "react";
-import Modal from "./Modal";
+import { Modal } from "./Modal";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { setCreateChannelModalOpen, addToast } from "../../features/uiSlice";
 import { humanizeFirebaseError, reportError } from "../../utils/reportError";
 import { useResetOnClose } from "../../hooks/useResetOnClose";
+import { FIRESTORE_PATHS } from "../../constants/firestorePaths";
+import {
+    CHANNEL_DESCRIPTION_MAX_LENGTH,
+    CHANNEL_NAME_MAX_LENGTH,
+    validateChannelName,
+} from "../../utils/validateChannelName";
 
-const CreateChannelModal = () => {
+export const CreateChannelModal = () => {
     const dispatch = useAppDispatch();
     const open = useAppSelector((state) => state.ui.createChannelModalOpen);
     const user = useAppSelector((state) => state.user.user);
@@ -31,23 +37,19 @@ const CreateChannelModal = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const trimmed = name.trim();
-
-        if (!trimmed) {
-            setError("チャンネル名を入力してください");
+        const nameResult = validateChannelName(name);
+        if (!nameResult.ok) {
+            setError(nameResult.error);
             return;
         }
-        if (trimmed.length > 100) {
-            setError("チャンネル名は100文字以内にしてください");
-            return;
-        }
+        const trimmed = nameResult.trimmed;
         if (!user) return;
 
         setSubmitting(true);
         setError(null);
 
         try {
-            await addDoc(collection(db, "channels"), {
+            await addDoc(collection(db, FIRESTORE_PATHS.CHANNELS), {
                 channelName: trimmed,
                 description: description.trim(),
                 createdBy: user.uid,
@@ -85,7 +87,7 @@ const CreateChannelModal = () => {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="例: 雑談"
-                        maxLength={100}
+                        maxLength={CHANNEL_NAME_MAX_LENGTH}
                         autoComplete="off"
                     />
                 </div>
@@ -98,7 +100,7 @@ const CreateChannelModal = () => {
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder="このチャンネルの説明"
-                        maxLength={500}
+                        maxLength={CHANNEL_DESCRIPTION_MAX_LENGTH}
                     />
                 </div>
 
@@ -135,5 +137,3 @@ const CreateChannelModal = () => {
         </Modal>
     );
 };
-
-export default CreateChannelModal;

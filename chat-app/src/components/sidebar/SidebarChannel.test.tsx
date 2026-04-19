@@ -5,12 +5,9 @@ import type { ChannelDocument } from "../../Types";
 
 const dispatchMock = vi.hoisted(() => vi.fn());
 const navigateMock = vi.hoisted(() => vi.fn());
-let currentChannelId: string | null = null;
 
 vi.mock("../../app/hooks", () => ({
     useAppDispatch: () => dispatchMock,
-    useAppSelector: (sel: (s: unknown) => unknown) =>
-        sel({ channel: { channelId: currentChannelId } }),
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigateMock }));
 vi.mock("../../features/channelSlice", () => ({
@@ -20,7 +17,7 @@ vi.mock("@mui/icons-material/Settings", () => ({
     default: () => <span data-testid="settings-icon" />,
 }));
 vi.mock("../modal/ChannelSettingsModal", () => ({
-    default: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
+    ChannelSettingsModal: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
         open ? (
             <div data-testid="settings-modal">
                 <button onClick={onClose}>close</button>
@@ -28,7 +25,7 @@ vi.mock("../modal/ChannelSettingsModal", () => ({
         ) : null,
 }));
 
-import SidebarChannel from "./SidebarChannel";
+import { SidebarChannel } from "./SidebarChannel";
 
 const makeChannel = (overrides: Partial<ChannelDocument> = {}): ChannelDocument =>
     ({
@@ -47,7 +44,6 @@ const makeChannel = (overrides: Partial<ChannelDocument> = {}): ChannelDocument 
 
 describe("SidebarChannel", () => {
     beforeEach(() => {
-        currentChannelId = null;
         dispatchMock.mockReset();
         navigateMock.mockReset();
     });
@@ -57,7 +53,7 @@ describe("SidebarChannel", () => {
     });
 
     it("dispatches channel selection and navigates on click", async () => {
-        render(<SidebarChannel channel={makeChannel()} />);
+        render(<SidebarChannel channel={makeChannel()} isSelected={false} />);
         await userEvent.click(screen.getByRole("button", { name: /general/ }));
         expect(dispatchMock).toHaveBeenCalledWith({
             type: "channel/setInfo",
@@ -67,8 +63,7 @@ describe("SidebarChannel", () => {
     });
 
     it("marks the active channel with aria-current", () => {
-        currentChannelId = "c1";
-        render(<SidebarChannel channel={makeChannel()} />);
+        render(<SidebarChannel channel={makeChannel()} isSelected />);
         expect(screen.getByRole("button", { name: /general/ })).toHaveAttribute(
             "aria-current",
             "page"
@@ -77,7 +72,12 @@ describe("SidebarChannel", () => {
 
     it("renders @ prefix and label for DM channels, hiding settings button", () => {
         render(
-            <SidebarChannel channel={makeChannel({ isDM: true })} isDM label="Alice" />
+            <SidebarChannel
+                channel={makeChannel({ isDM: true })}
+                isSelected={false}
+                isDM
+                label="Alice"
+            />
         );
         expect(screen.getByText("Alice")).toBeInTheDocument();
         expect(screen.getByText("@")).toBeInTheDocument();
@@ -85,18 +85,17 @@ describe("SidebarChannel", () => {
     });
 
     it("shows an unread indicator when unread and not active", () => {
-        render(<SidebarChannel channel={makeChannel()} isUnread />);
+        render(<SidebarChannel channel={makeChannel()} isSelected={false} isUnread />);
         expect(screen.getByText("未読")).toBeInTheDocument();
     });
 
     it("hides unread indicator when the channel is active", () => {
-        currentChannelId = "c1";
-        render(<SidebarChannel channel={makeChannel()} isUnread />);
+        render(<SidebarChannel channel={makeChannel()} isSelected isUnread />);
         expect(screen.queryByText("未読")).not.toBeInTheDocument();
     });
 
     it("opens the settings modal when the gear is clicked", async () => {
-        render(<SidebarChannel channel={makeChannel()} />);
+        render(<SidebarChannel channel={makeChannel()} isSelected={false} />);
         await userEvent.click(screen.getByLabelText("チャンネル設定"));
         expect(screen.getByTestId("settings-modal")).toBeInTheDocument();
     });
@@ -107,6 +106,7 @@ describe("SidebarChannel", () => {
         render(
             <SidebarChannel
                 channel={makeChannel()}
+                isSelected={false}
                 onBeforeNavigate={onBeforeNavigate}
                 onSelect={onSelect}
             />

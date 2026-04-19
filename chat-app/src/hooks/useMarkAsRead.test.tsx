@@ -12,7 +12,7 @@ vi.mock("../app/hooks", () => ({
         selector({ user: { user: currentUser } }),
 }));
 
-import useMarkAsRead from "./useMarkAsRead";
+import { useMarkAsRead } from "./useMarkAsRead";
 
 describe("useMarkAsRead", () => {
     beforeEach(() => {

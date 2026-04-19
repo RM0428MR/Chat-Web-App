@@ -1,4 +1,11 @@
-import { useCallback, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import {
+    useCallback,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type RefObject,
+} from "react";
 import type { UserInfo } from "./useUsers";
 import { MAX_SUGGESTIONS } from "../components/chat/MentionAutocomplete";
 
@@ -13,9 +20,9 @@ const hasMentionToken = (finalText: string, displayName: string): boolean => {
     while (from <= finalText.length) {
         const idx = finalText.indexOf(needle, from);
         if (idx === -1) return false;
-        const before = idx === 0 ? "" : finalText[idx - 1];
+        const before = idx === 0 ? "" : finalText[idx - 1] ?? "";
         const afterIdx = idx + needle.length;
-        const after = afterIdx >= finalText.length ? "" : finalText[afterIdx];
+        const after = afterIdx >= finalText.length ? "" : finalText[afterIdx] ?? "";
         const beforeOk = before === "" || /\s/.test(before);
         const afterOk = after === "" || /\s/.test(after);
         if (beforeOk && afterOk) return true;
@@ -24,21 +31,22 @@ const hasMentionToken = (finalText: string, displayName: string): boolean => {
     return false;
 };
 
-interface UseMentionAutocompleteArgs {
+type UseMentionAutocompleteArgs = {
     textareaRef: RefObject<HTMLTextAreaElement | null>;
     inputText: string;
     setInputText: (text: string) => void;
     users: UserInfo[];
-}
+};
 
-interface UseMentionAutocompleteResult {
+type UseMentionAutocompleteResult = {
     mentionQuery: string;
     mentionVisible: boolean;
     mentionIndex: number;
+    /** `mentionQuery` で絞り込み済みの候補 (最大 `MAX_SUGGESTIONS` 件) */
+    mentionSuggestions: UserInfo[];
     detectMention: (textarea: HTMLTextAreaElement) => void;
     selectMention: (user: UserInfo) => void;
     closeMention: () => void;
-    getFilteredUsers: () => UserInfo[];
     /** Arrow / Tab / Enter / Escape をメンションが消費した場合に true。*/
     handleKeyDown: (
         e: KeyboardEvent<HTMLTextAreaElement>,
@@ -50,7 +58,7 @@ interface UseMentionAutocompleteResult {
      * 候補を選んだ後に本文から `@xxx` を消されても誤って mention 通知が飛ばないようにする (REV-004)。
      */
     consumeMentionedUids: (finalText: string) => string[];
-}
+};
 
 /**
  * `@` から始まるメンション補完の状態と入力ハンドラを集約する。
@@ -59,7 +67,7 @@ interface UseMentionAutocompleteResult {
  * - 候補選択・キーボード操作 (↑ ↓ Enter Tab Esc) を一元化
  * - 送信時に選ばれた UID 群を `consumeMentionedUids` でまとめて吸い上げる
  */
-export default function useMentionAutocomplete({
+export function useMentionAutocomplete({
     textareaRef,
     inputText,
     setInputText,
@@ -130,7 +138,7 @@ export default function useMentionAutocomplete({
         setMentionVisible(false);
     }, []);
 
-    const getFilteredUsers = useCallback(() => {
+    const mentionSuggestions = useMemo(() => {
         const q = mentionQuery.toLowerCase();
         return users
             .filter((u) => u.displayName.toLowerCase().includes(q))
@@ -141,7 +149,7 @@ export default function useMentionAutocomplete({
         (e: KeyboardEvent<HTMLTextAreaElement>, isComposing: boolean): boolean => {
             if (!mentionVisible || isComposing) return false;
 
-            const filtered = getFilteredUsers();
+            const filtered = mentionSuggestions;
             if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setMentionIndex((prev) =>
@@ -173,7 +181,7 @@ export default function useMentionAutocomplete({
             }
             return false;
         },
-        [mentionVisible, mentionIndex, getFilteredUsers, selectMention],
+        [mentionVisible, mentionIndex, mentionSuggestions, selectMention],
     );
 
     const consumeMentionedUids = useCallback((finalText: string) => {
@@ -190,10 +198,10 @@ export default function useMentionAutocomplete({
         mentionQuery,
         mentionVisible,
         mentionIndex,
+        mentionSuggestions,
         detectMention,
         selectMention,
         closeMention,
-        getFilteredUsers,
         handleKeyDown,
         consumeMentionedUids,
     };

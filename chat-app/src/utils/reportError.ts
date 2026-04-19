@@ -21,9 +21,11 @@ export type ReportedError = unknown;
 export type ReportContext = string;
 export type ReportExtras = Record<string, unknown> | undefined;
 
-interface ReportSink {
-    (error: ReportedError, context: ReportContext, extras?: ReportExtras): void;
-}
+type ReportSink = (
+    error: ReportedError,
+    context: ReportContext,
+    extras?: ReportExtras,
+) => void;
 
 let externalSink: ReportSink | null = null;
 

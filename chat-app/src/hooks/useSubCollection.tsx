@@ -16,54 +16,23 @@ import {
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { MessageDocument } from "../Types";
-import { parseAuthor } from "../utils/parseAuthor";
 import { reportError } from "../utils/reportError";
+import { type FirestorePath } from "../constants/firestorePaths";
+import { toMessageDocument } from "../utils/parseMessage";
 
 const PAGE_SIZE = 30;
 
 /** createdAt が null のドキュメント用フォールバック */
 const EPOCH_TIMESTAMP = new Timestamp(0, 0);
 
-interface UseSubCollectionResult {
+type UseSubCollectionResult = {
     subDocuments: MessageDocument[];
     loading: boolean;
     error: string | null;
     loadMore: () => void;
     hasMore: boolean;
     loadingMore: boolean;
-}
-
-/** Firestore ドキュメントデータを MessageDocument に変換する */
-function toMessageDocument(
-    docId: string,
-    data: DocumentData
-): MessageDocument {
-    const author = parseAuthor(data.author ?? data.user);
-
-    return {
-        id: docId,
-        text: data.text ?? data.message ?? "",
-        textFileUrl: data.textFileUrl,
-        author,
-        replyTo: data.replyTo?.id
-            ? {
-                  id: data.replyTo.id,
-                  text: data.replyTo.text ?? "",
-                  authorDisplayName:
-                      data.replyTo.authorDisplayName ?? "不明なユーザー",
-                  deleted: data.replyTo.deleted ?? false,
-              }
-            : undefined,
-        mentioned: data.mentioned ?? [],
-        edited: data.edited ?? false,
-        deleted: data.deleted ?? false,
-        pinned: data.pinned ?? false,
-        pinnedAt: data.pinnedAt ?? null,
-        attachments: data.attachments,
-        createdAt: data.createdAt ?? data.timestamp ?? null,
-        updatedAt: data.updatedAt ?? null,
-    };
-}
+};
 
 /** createdAt を取得。null の場合は EPOCH_TIMESTAMP を返す */
 function getCreatedAt(doc: MessageDocument): Timestamp {
@@ -72,9 +41,9 @@ function getCreatedAt(doc: MessageDocument): Timestamp {
 
 /** PAGE_SIZE 件ずつ createdAt 降順でページングするクエリを構築する */
 function buildMessagesQuery(
-    collectionName: string,
+    collectionName: FirestorePath,
     channelId: string,
-    subCollectionName: string,
+    subCollectionName: FirestorePath,
     cursor: QueryDocumentSnapshot<DocumentData> | null = null
 ): Query<DocumentData> {
     const collectionRef = collection(db, collectionName, channelId, subCollectionName);
@@ -86,9 +55,9 @@ function buildMessagesQuery(
     return query(collectionRef, ...constraints);
 }
 
-const useSubCollection = (
-    collectionName: string,
-    subCollectionName: string
+export const useSubCollection = (
+    collectionName: FirestorePath,
+    subCollectionName: FirestorePath,
 ): UseSubCollectionResult => {
     const channelId = useAppSelector((state) => state.channel.channelId);
     const [latestMessages, setLatestMessages] = useState<MessageDocument[]>([]);
@@ -229,5 +198,3 @@ const useSubCollection = (
 
     return { subDocuments, loading, error, loadMore, hasMore, loadingMore };
 };
-
-export default useSubCollection;

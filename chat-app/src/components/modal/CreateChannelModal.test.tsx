@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
-import CreateChannelModal from "./CreateChannelModal";
-import uiReducer, { setCreateChannelModalOpen } from "../../features/uiSlice";
-import userReducer, { login } from "../../features/userSlice";
+import { CreateChannelModal } from "./CreateChannelModal";
+import { uiReducer, setCreateChannelModalOpen } from "../../features/uiSlice";
+import { userReducer, login } from "../../features/userSlice";
 
 const addDocMock = vi.hoisted(() => vi.fn());
 const collectionMock = vi.hoisted(() =>

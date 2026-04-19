@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useCallback } from "react";
 import "./Modal.scss";
 
-type Props = {
+type ModalProps = {
     open: boolean;
     title: string;
     onClose: () => void;
@@ -10,14 +10,14 @@ type Props = {
     size?: "md" | "lg" | "xl";
 };
 
-const Modal = ({
+export const Modal = ({
     open,
     title,
     onClose,
     children,
     initialFocusRef,
     size = "md",
-}: Props) => {
+}: ModalProps) => {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const previousFocusRef = useRef<HTMLElement | null>(null);
     const titleId = useId();
@@ -100,5 +100,3 @@ const Modal = ({
         </dialog>
     );
 };
-
-export default Modal;

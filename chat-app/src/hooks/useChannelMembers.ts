@@ -8,18 +8,21 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { reportError } from "../utils/reportError";
+import { FIRESTORE_PATHS } from "../constants/firestorePaths";
+import { FALLBACK_DISPLAY_NAME } from "../utils/parseAuthor";
+import type { UserDocument } from "../Types";
 
-export interface ChannelMember {
+export type ChannelMember = {
     uid: string;
     displayName: string;
     photoUrl: string | null;
-}
+};
 
-interface UseChannelMembersResult {
+type UseChannelMembersResult = {
     members: ChannelMember[];
     loading: boolean;
     error: string | null;
-}
+};
 
 /**
  * Fetches user profiles for all members of a channel.
@@ -27,7 +30,7 @@ interface UseChannelMembersResult {
  *
  * Firestore `in` queries are capped at 30 items, so we batch if needed.
  */
-const useChannelMembers = (
+export const useChannelMembers = (
     channelId: string | null,
     memberMap: Record<string, boolean> | undefined
 ): UseChannelMembersResult => {
@@ -60,7 +63,7 @@ const useChannelMembers = (
             batches.push(uids.slice(i, i + BATCH_SIZE));
         }
 
-        const usersRef = collection(db, "publicProfiles");
+        const usersRef = collection(db, FIRESTORE_PATHS.PUBLIC_PROFILES);
         const batchResults = new Map<number, Map<string, ChannelMember>>();
         const resolvedBatchIndexes = new Set<number>();
 
@@ -90,13 +93,12 @@ const useChannelMembers = (
                 (snapshot) => {
                     const nextBatchMembers = new Map<string, ChannelMember>();
                     for (const doc of snapshot.docs) {
-                        const data = doc.data() as {
-                            displayName?: string;
-                            photoUrl?: string | null;
-                        };
+                        const data = doc.data() as Partial<
+                            Pick<UserDocument, "displayName" | "photoUrl">
+                        >;
                         nextBatchMembers.set(doc.id, {
                             uid: doc.id,
-                            displayName: data.displayName ?? "不明なユーザー",
+                            displayName: data.displayName ?? FALLBACK_DISPLAY_NAME,
                             photoUrl: data.photoUrl ?? null,
                         });
                     }
@@ -127,5 +129,3 @@ const useChannelMembers = (
 
     return { members, loading, error };
 };
-
-export default useChannelMembers;

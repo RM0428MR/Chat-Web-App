@@ -4,7 +4,7 @@ import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import type { FileWithPreview } from "../../hooks/useFileUpload";
 import { formatFileSize } from "../../utils/formatFileSize";
 
-type Props = {
+type ChatAttachmentPreviewProps = {
     pendingFiles: FileWithPreview[];
     uploading: boolean;
     progress: number;
@@ -12,8 +12,8 @@ type Props = {
     onRemove: (id: string) => void;
 };
 
-const ChatAttachmentPreview = memo(
-    ({ pendingFiles, uploading, progress, uploadError, onRemove }: Props) => {
+export const ChatAttachmentPreview = memo(
+    ({ pendingFiles, uploading, progress, uploadError, onRemove }: ChatAttachmentPreviewProps) => {
         return (
             <>
                 {pendingFiles.length > 0 && (
@@ -71,5 +71,3 @@ const ChatAttachmentPreview = memo(
         );
     },
 );
-
-export default ChatAttachmentPreview;

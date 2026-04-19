@@ -4,10 +4,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { MemoryRouter } from "react-router-dom";
-import CreateDMModal from "./CreateDMModal";
-import uiReducer from "../../features/uiSlice";
-import userReducer, { login } from "../../features/userSlice";
-import channelReducer from "../../features/channelSlice";
+import { CreateDMModal } from "./CreateDMModal";
+import { uiReducer } from "../../features/uiSlice";
+import { userReducer, login } from "../../features/userSlice";
+import { channelReducer } from "../../features/channelSlice";
 import type { UserDocument } from "../../Types";
 
 const getDocMock = vi.hoisted(() => vi.fn());
@@ -51,7 +51,7 @@ vi.mock("react-router-dom", async () => {
 });
 
 vi.mock("../../hooks/useUserDirectory", () => ({
-    default: useUserDirectoryMock,
+    useUserDirectory: useUserDirectoryMock,
 }));
 
 beforeAll(() => {

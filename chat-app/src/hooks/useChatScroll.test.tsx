@@ -1,6 +1,6 @@
 import { render, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import useChatScroll from "./useChatScroll";
+import { useChatScroll } from "./useChatScroll";
 import type { MessageDocument } from "../Types";
 import React from "react";
 

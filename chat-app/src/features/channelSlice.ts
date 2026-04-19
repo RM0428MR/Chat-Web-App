@@ -1,9 +1,9 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { ChannelState } from "../Types";
 
-interface ChannelPayload {
+type ChannelPayload = {
     channelId: string | null;
-}
+};
 
 const initialState: ChannelState = {
     channelId: null,
@@ -20,4 +20,4 @@ export const channelSlice = createSlice({
 });
 
 export const { setChannelInfo } = channelSlice.actions;
-export default channelSlice.reducer;
+export const channelReducer = channelSlice.reducer;

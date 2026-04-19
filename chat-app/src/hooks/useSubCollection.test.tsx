@@ -58,7 +58,7 @@ vi.mock("../utils/parseAuthor", () => ({
         raw ?? { uid: "unknown", displayName: "不明", photoUrl: null },
 }));
 
-import useSubCollection from "./useSubCollection";
+import { useSubCollection } from "./useSubCollection";
 
 const buildDocSnapshot = (
     id: string,

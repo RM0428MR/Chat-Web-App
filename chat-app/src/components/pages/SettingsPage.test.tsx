@@ -44,7 +44,7 @@ vi.mock("@mui/icons-material/ArrowBack", () => ({
     default: () => <span data-testid="back-icon" />,
 }));
 
-import SettingsPage from "./SettingsPage";
+import { SettingsPage } from "./SettingsPage";
 
 describe("SettingsPage", () => {
     beforeEach(() => {

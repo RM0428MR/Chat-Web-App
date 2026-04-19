@@ -14,7 +14,7 @@ vi.mock("firebase/storage", () => ({
 vi.mock("../firebase", () => ({ storage: {} }));
 vi.mock("../utils/reportError", () => ({ reportError: reportErrorMock }));
 
-import useFileUpload, { type FileWithPreview } from "./useFileUpload";
+import { useFileUpload, type FileWithPreview } from "./useFileUpload";
 
 const makeFile = (name: string, size: number, type: string) => {
     const content = new Uint8Array(size);

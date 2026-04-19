@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import useMentionAutocomplete from "./useMentionAutocomplete";
+import { useMentionAutocomplete } from "./useMentionAutocomplete";
 import type { UserInfo } from "./useUsers";
 
 const users: UserInfo[] = [
@@ -53,8 +53,9 @@ describe("useMentionAutocomplete", () => {
         act(() => rendered.result.current.detectMention(textarea));
         expect(rendered.result.current.mentionVisible).toBe(true);
         expect(rendered.result.current.mentionQuery).toBe("al");
-        const filtered = rendered.result.current.getFilteredUsers();
-        expect(filtered.map((u) => u.uid)).toEqual(["u1", "u2"]);
+        expect(
+            rendered.result.current.mentionSuggestions.map((u) => u.uid),
+        ).toEqual(["u1", "u2"]);
     });
 
     it("hides when `@` is preceded by a non-whitespace char (e.g. email)", () => {

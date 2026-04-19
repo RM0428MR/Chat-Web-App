@@ -34,7 +34,7 @@ vi.mock("../utils/reportError", () => ({
     reportError: vi.fn(),
 }));
 
-import useTypingIndicator from "./useTypingIndicator";
+import { useTypingIndicator } from "./useTypingIndicator";
 
 describe("useTypingIndicator", () => {
     beforeEach(() => {

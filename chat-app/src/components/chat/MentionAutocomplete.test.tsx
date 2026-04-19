@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import MentionAutocomplete, { MAX_SUGGESTIONS } from "./MentionAutocomplete";
+import { MentionAutocomplete, MAX_SUGGESTIONS } from "./MentionAutocomplete";
 import type { UserInfo } from "../../hooks/useUsers";
 
 beforeEach(() => {
@@ -22,8 +22,7 @@ describe("MentionAutocomplete", () => {
     it("returns null when not visible", () => {
         const { container } = render(
             <MentionAutocomplete
-                users={users}
-                queryText="al"
+                suggestions={users.slice(0, 2)}
                 visible={false}
                 selectedIndex={0}
                 onSelect={vi.fn()}
@@ -32,11 +31,10 @@ describe("MentionAutocomplete", () => {
         expect(container.firstChild).toBeNull();
     });
 
-    it("returns null when no users match the query", () => {
+    it("returns null when suggestions is empty", () => {
         const { container } = render(
             <MentionAutocomplete
-                users={users}
-                queryText="zzz"
+                suggestions={[]}
                 visible
                 selectedIndex={0}
                 onSelect={vi.fn()}
@@ -45,11 +43,10 @@ describe("MentionAutocomplete", () => {
         expect(container.firstChild).toBeNull();
     });
 
-    it("renders a listbox with matching users", () => {
+    it("renders a listbox with the given suggestions", () => {
         render(
             <MentionAutocomplete
-                users={users}
-                queryText="al"
+                suggestions={users.slice(0, 2)}
                 visible
                 selectedIndex={0}
                 onSelect={vi.fn()}
@@ -66,8 +63,7 @@ describe("MentionAutocomplete", () => {
     it("marks the currently selected option via aria-selected", () => {
         render(
             <MentionAutocomplete
-                users={users}
-                queryText="al"
+                suggestions={users.slice(0, 2)}
                 visible
                 selectedIndex={1}
                 onSelect={vi.fn()}
@@ -82,8 +78,7 @@ describe("MentionAutocomplete", () => {
         const onSelect = vi.fn();
         render(
             <MentionAutocomplete
-                users={users}
-                queryText="al"
+                suggestions={users.slice(0, 2)}
                 visible
                 selectedIndex={0}
                 onSelect={onSelect}
@@ -93,21 +88,7 @@ describe("MentionAutocomplete", () => {
         expect(onSelect).toHaveBeenCalledWith(users[0]);
     });
 
-    it(`caps the list at ${MAX_SUGGESTIONS} entries`, () => {
-        const many: UserInfo[] = Array.from({ length: 20 }, (_, i) => ({
-            uid: `u${i}`,
-            displayName: `User${i}`,
-            photoUrl: null,
-        }));
-        render(
-            <MentionAutocomplete
-                users={many}
-                queryText="User"
-                visible
-                selectedIndex={0}
-                onSelect={vi.fn()}
-            />
-        );
-        expect(screen.getAllByRole("option")).toHaveLength(MAX_SUGGESTIONS);
+    it(`MAX_SUGGESTIONS constant is exported for hook consumers`, () => {
+        expect(MAX_SUGGESTIONS).toBeGreaterThan(0);
     });
 });

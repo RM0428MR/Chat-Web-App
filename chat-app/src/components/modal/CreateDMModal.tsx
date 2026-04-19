@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
     collection,
     doc,
@@ -9,21 +9,24 @@ import {
     setDoc,
     where,
 } from "firebase/firestore";
-import Modal from "./Modal";
+import { Modal } from "./Modal";
 import "./CreateDMModal.scss";
 import { db } from "../../firebase";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { addToast } from "../../features/uiSlice";
 import { useNavigate } from "react-router-dom";
-import useUserDirectory from "../../hooks/useUserDirectory";
+import { useUserDirectory } from "../../hooks/useUserDirectory";
 import { setChannelInfo } from "../../features/channelSlice";
 import { UserDocument } from "../../Types";
 import { humanizeFirebaseError, reportError } from "../../utils/reportError";
 import { cx } from "../../utils/cx";
 import { buildDirectMessageChannelId } from "../../utils/dm";
 import { useResetOnClose } from "../../hooks/useResetOnClose";
+import { FIRESTORE_PATHS } from "../../constants/firestorePaths";
+import { COMMON_MESSAGES } from "../../constants/messages";
+import { SHORT_UID_LENGTH } from "../../constants/ui";
 
-type Props = {
+type CreateDMModalProps = {
     open: boolean;
     onClose: () => void;
 };
@@ -32,12 +35,12 @@ const DM_NAME_FALLBACK = "DM";
 
 const resolveDisplayName = (user: UserDocument) => {
     const name = user.displayName.trim();
-    return name || user.id.slice(0, 8);
+    return name || user.id.slice(0, SHORT_UID_LENGTH);
 };
 
 const resolveChannelLabel = (user: UserDocument) => `@${resolveDisplayName(user)}`;
 
-const CreateDMModal = ({ open, onClose }: Props) => {
+export const CreateDMModal = ({ open, onClose }: CreateDMModalProps) => {
     const dispatch = useAppDispatch();
     const currentUser = useAppSelector((state) => state.user.user);
     const navigate = useNavigate();
@@ -48,18 +51,6 @@ const CreateDMModal = ({ open, onClose }: Props) => {
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const searchInputRef = useRef<HTMLInputElement>(null);
-
-    useEffect(() => {
-        if (!selectedUserId) return;
-        const nextUser = users.find((user) => user.id === selectedUserId);
-        if (!nextUser) {
-            setSelectedUserId(null);
-        }
-    }, [selectedUserId, users]);
-
-    const handleClose = useCallback(() => {
-        onClose();
-    }, [onClose]);
 
     useResetOnClose(open, () => {
         setSearchQuery("");
@@ -92,17 +83,17 @@ const CreateDMModal = ({ open, onClose }: Props) => {
             if (!currentUser) return;
 
             const dmId = buildDirectMessageChannelId(currentUser.uid, targetUid);
-            const dmRef = doc(db, "channels", dmId);
+            const dmRef = doc(db, FIRESTORE_PATHS.CHANNELS, dmId);
             const dmSnapshot = await getDoc(dmRef);
             if (dmSnapshot.exists()) {
                 dispatch(setChannelInfo({ channelId: dmId }));
                 navigate(`/channels/${dmId}`);
-                handleClose();
+                onClose();
                 return;
             }
 
             // id が異なる旧仕様の DM が残っている可能性があるので members から探す
-            const channelsRef = collection(db, "channels");
+            const channelsRef = collection(db, FIRESTORE_PATHS.CHANNELS);
             const membershipQuery = query(
                 channelsRef,
                 where(`members.${currentUser.uid}`, "==", true),
@@ -120,7 +111,7 @@ const CreateDMModal = ({ open, onClose }: Props) => {
             if (existingDM) {
                 dispatch(setChannelInfo({ channelId: existingDM.id }));
                 navigate(`/channels/${existingDM.id}`);
-                handleClose();
+                onClose();
                 return;
             }
 
@@ -139,9 +130,9 @@ const CreateDMModal = ({ open, onClose }: Props) => {
             dispatch(addToast({ kind: "success", message: `${targetLabel} との DM を作成しました` }));
             dispatch(setChannelInfo({ channelId: dmId }));
             navigate(`/channels/${dmId}`);
-            handleClose();
+            onClose();
         },
-        [currentUser, dispatch, handleClose, navigate],
+        [currentUser, dispatch, onClose, navigate],
     );
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -172,13 +163,15 @@ const CreateDMModal = ({ open, onClose }: Props) => {
         try {
             // 手動 UID 入力時は対象ユーザー存在確認 (orphan DM 防止)
             if (!target && fallbackUid) {
-                const snapshot = await getDoc(doc(db, "publicProfiles", fallbackUid));
+                const snapshot = await getDoc(doc(db, FIRESTORE_PATHS.PUBLIC_PROFILES, fallbackUid));
                 if (!snapshot.exists()) {
                     setError("指定した UID のユーザーが見つかりません");
                     return;
                 }
             }
-            const label = target ? resolveChannelLabel(target) : `@${targetUid.slice(0, 8)}`;
+            const label = target
+                ? resolveChannelLabel(target)
+                : `@${targetUid.slice(0, SHORT_UID_LENGTH)}`;
             await openDmChannel(targetUid, label);
         } catch (err) {
             reportError(err, "CreateDMModal.handleSubmit", { targetUid });
@@ -193,8 +186,8 @@ const CreateDMModal = ({ open, onClose }: Props) => {
     return (
         <Modal
             open={open}
-            title="ダイレクトメッセージ"
-            onClose={handleClose}
+            title={COMMON_MESSAGES.DIRECT_MESSAGE_LABEL}
+            onClose={onClose}
             initialFocusRef={searchInputRef}
         >
             <form onSubmit={handleSubmit}>
@@ -278,7 +271,7 @@ const CreateDMModal = ({ open, onClose }: Props) => {
                     <button
                         type="button"
                         className="modalCancel"
-                        onClick={handleClose}
+                        onClick={onClose}
                     >
                         キャンセル
                     </button>
@@ -298,5 +291,3 @@ const CreateDMModal = ({ open, onClose }: Props) => {
         </Modal>
     );
 };
-
-export default CreateDMModal;

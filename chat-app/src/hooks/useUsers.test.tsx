@@ -33,7 +33,7 @@ vi.mock("../app/hooks", () => ({
 
 vi.mock("../utils/reportError", () => ({ reportError: vi.fn() }));
 
-import useUsers from "./useUsers";
+import { useUsers } from "./useUsers";
 
 const buildDocSnapshot = (
     id: string,
