@@ -82,10 +82,47 @@ describe("useMentionAutocomplete", () => {
         expect(setInputText).toHaveBeenCalledWith("hi @Alice ");
         expect(rendered.result.current.mentionVisible).toBe(false);
 
-        const uids = rendered.result.current.consumeMentionedUids();
+        const uids = rendered.result.current.consumeMentionedUids("hi @Alice ");
         expect(uids).toEqual(["u1"]);
-        // second consume returns empty (Set was cleared)
-        expect(rendered.result.current.consumeMentionedUids()).toEqual([]);
+        // second consume returns empty (Map was cleared)
+        expect(rendered.result.current.consumeMentionedUids("hi @Alice ")).toEqual([]);
+    });
+
+    it("filters out UIDs whose @displayName was deleted from the final text (REV-004)", () => {
+        const { rendered, textareaRef, rerenderWithText } = makeSetup("hi @al");
+        const textarea1 = buildTextarea("hi @al");
+        (textareaRef as { current: HTMLTextAreaElement }).current = textarea1;
+
+        // Select Alice — inputText becomes "hi @Alice ".
+        act(() => rendered.result.current.detectMention(textarea1));
+        act(() => rendered.result.current.selectMention(users[0]));
+
+        // User continues typing "@bo" after the inserted mention.
+        rerenderWithText("hi @Alice @bo");
+        const textarea2 = buildTextarea("hi @Alice @bo");
+        (textareaRef as { current: HTMLTextAreaElement }).current = textarea2;
+
+        // Select Bob — inputText becomes "hi @Alice @Bob ".
+        act(() => rendered.result.current.detectMention(textarea2));
+        act(() => rendered.result.current.selectMention(users[2]));
+
+        // Before hitting send the user deletes "@Alice " from the text.
+        const finalText = "hi @Bob ";
+        const uids = rendered.result.current.consumeMentionedUids(finalText);
+        expect(uids).toEqual(["u3"]);
+    });
+
+    it("returns no UIDs when every selected mention was removed (REV-004)", () => {
+        const { rendered, textareaRef } = makeSetup("@al");
+        const textarea = buildTextarea("@al");
+        (textareaRef as { current: HTMLTextAreaElement }).current = textarea;
+        act(() => rendered.result.current.detectMention(textarea));
+        act(() => rendered.result.current.selectMention(users[0]));
+
+        // User cleared everything.
+        expect(rendered.result.current.consumeMentionedUids("plain text")).toEqual([]);
+        // And the map is drained.
+        expect(rendered.result.current.consumeMentionedUids("@Alice")).toEqual([]);
     });
 
     it("handleKeyDown cycles index on ArrowDown / ArrowUp", () => {
