@@ -130,8 +130,12 @@ describe("App", () => {
         expect(document.documentElement.getAttribute("data-theme")).toBe("notebook");
     });
 
-    it("dispatches login when Firebase emits an authenticated user", () => {
-        let authCallback: ((u: unknown) => void) | null = null;
+    it("dispatches login only after publicProfile sync resolves (REV-002)", async () => {
+        let resolveSync: (() => void) | null = null;
+        syncUserProfileMock.mockImplementation(
+            () => new Promise<void>((resolve) => { resolveSync = resolve; })
+        );
+        let authCallback: ((u: unknown) => Promise<void> | void) | null = null;
         onAuthStateChangedMock.mockImplementation((cb) => {
             authCallback = cb;
             return () => {};
@@ -141,13 +145,26 @@ describe("App", () => {
                 <App />
             </MemoryRouter>
         );
-        act(() => {
-            authCallback?.({
+
+        let pending: Promise<void> | void;
+        await act(async () => {
+            pending = authCallback?.({
                 uid: "u1",
                 displayName: "Alice",
                 photoURL: "http://x",
             });
         });
+
+        // Sync pending → login must not have been dispatched yet.
+        expect(
+            dispatchMock.mock.calls.find((c) => c[0].type === "user/login")
+        ).toBeUndefined();
+
+        await act(async () => {
+            resolveSync?.();
+            await pending;
+        });
+
         const loginCall = dispatchMock.mock.calls.find(
             (c) => c[0].type === "user/login"
         );
@@ -156,6 +173,45 @@ describe("App", () => {
             displayName: "Alice",
             photoUrl: "http://x",
         });
+        expect(syncUserProfileMock).toHaveBeenCalledWith({
+            uid: "u1",
+            displayName: "Alice",
+            photoUrl: "http://x",
+        });
+    });
+
+    it("logs out and surfaces a toast when publicProfile sync fails (REV-002)", async () => {
+        syncUserProfileMock.mockRejectedValue(new Error("network"));
+        let authCallback: ((u: unknown) => Promise<void> | void) | null = null;
+        onAuthStateChangedMock.mockImplementation((cb) => {
+            authCallback = cb;
+            return () => {};
+        });
+        render(
+            <MemoryRouter>
+                <App />
+            </MemoryRouter>
+        );
+
+        await act(async () => {
+            await authCallback?.({
+                uid: "u1",
+                displayName: "Alice",
+                photoURL: null,
+            });
+        });
+
+        expect(
+            dispatchMock.mock.calls.find((c) => c[0].type === "user/login")
+        ).toBeUndefined();
+        expect(
+            dispatchMock.mock.calls.find((c) => c[0].type === "user/logout")
+        ).toBeTruthy();
+        expect(reportErrorMock).toHaveBeenCalled();
+        const toast = dispatchMock.mock.calls.find(
+            (c) => c[0].type === "ui/addToast"
+        );
+        expect(toast?.[0].payload.kind).toBe("error");
     });
 
     it("dispatches logout when Firebase reports no user", () => {

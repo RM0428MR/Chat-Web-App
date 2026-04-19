@@ -185,33 +185,43 @@ function App() {
     useEffect(() => {
         if (!isFirebaseConfigured()) return;
 
-        const unsubscribe = auth.onAuthStateChanged((loginUser) => {
-            if (loginUser) {
-                void syncUserProfile({
+        const unsubscribe = auth.onAuthStateChanged(async (loginUser) => {
+            if (!loginUser) {
+                dispatch(logout());
+                return;
+            }
+
+            // REV-002: publicProfiles を先に同期しないと messages create の
+            // ルール (authorMatchesSelfPublicProfile) が初回投稿で落ちるため、
+            // login() を dispatch する前に同期完了を待つ。
+            try {
+                await syncUserProfile({
                     uid: loginUser.uid,
                     displayName: loginUser.displayName,
                     photoUrl: loginUser.photoURL,
-                }).catch((err) => {
-                    reportError(err, "App.syncUserProfile", {
-                        uid: loginUser.uid,
-                    });
-                    dispatch(
-                        addToast({
-                            kind: "error",
-                            message: "プロフィール同期に失敗しました。",
-                        })
-                    );
+                });
+            } catch (err) {
+                reportError(err, "App.syncUserProfile", {
+                    uid: loginUser.uid,
                 });
                 dispatch(
-                    login({
-                        uid: loginUser.uid,
-                        displayName: loginUser.displayName,
-                        photoUrl: loginUser.photoURL,
+                    addToast({
+                        kind: "error",
+                        message:
+                            "プロフィール同期に失敗しました。再度サインインしてください。",
                     })
                 );
-            } else {
                 dispatch(logout());
+                return;
             }
+
+            dispatch(
+                login({
+                    uid: loginUser.uid,
+                    displayName: loginUser.displayName,
+                    photoUrl: loginUser.photoURL,
+                })
+            );
         });
 
         return unsubscribe;
