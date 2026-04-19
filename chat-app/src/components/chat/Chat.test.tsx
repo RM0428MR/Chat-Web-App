@@ -489,4 +489,73 @@ describe("Chat", () => {
             },
         ]);
     });
+
+    it("preserves attachments across a manual retry without re-uploading (REV-003)", async () => {
+        mockedGetDoc.mockResolvedValue({
+            data: () => ({
+                isPublic: true,
+                members: { "owner-1": true, "user-1": true },
+            }),
+        } as never);
+        pendingFilesRef.current = [
+            {
+                id: "pf-1",
+                previewUrl: null,
+                file: new File([new Uint8Array([1])], "a.png", {
+                    type: "image/png",
+                }),
+            },
+        ];
+        uploadFilesMock.mockResolvedValue([
+            {
+                url: "https://cdn.example.com/a.png",
+                name: "a.png",
+                type: "image/png",
+                size: 1,
+            },
+        ]);
+        const unavailableError = Object.assign(new Error("down"), {
+            code: "unavailable",
+        });
+        setDocMock
+            .mockRejectedValueOnce(unavailableError)
+            .mockRejectedValueOnce(unavailableError)
+            .mockRejectedValueOnce(unavailableError);
+
+        render(<Chat />);
+        await userEvent.click(screen.getByRole("button", { name: "送信" }));
+
+        const retryButton = await screen.findByRole(
+            "button",
+            { name: "再送信" },
+            { timeout: 5000 }
+        );
+
+        setDocMock.mockResolvedValueOnce(undefined);
+        await userEvent.click(retryButton);
+
+        await waitFor(
+            () => {
+                expect(setInputTextMock).toHaveBeenCalledWith("");
+            },
+            { timeout: 5000 }
+        );
+
+        const messagePayloads = setDocMock.mock.calls
+            .map((call) => call[1] as Record<string, unknown>)
+            .filter((payload) => Array.isArray(payload?.attachments));
+        expect(messagePayloads.length).toBeGreaterThan(0);
+        for (const payload of messagePayloads) {
+            expect(payload.attachments).toEqual([
+                {
+                    url: "https://cdn.example.com/a.png",
+                    name: "a.png",
+                    type: "image/png",
+                    size: 1,
+                },
+            ]);
+        }
+
+        expect(uploadFilesMock).toHaveBeenCalledTimes(1);
+    }, 15000);
 });
