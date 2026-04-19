@@ -69,7 +69,11 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
     };
 
     const handleDelete = async () => {
-        if (!window.confirm("本当にこのチャンネルを削除しますか？この操作は取り消せません。")) {
+        if (
+            !window.confirm(
+                "本当にこのチャンネルを削除しますか？この操作は取り消せず、以後このチャンネルのメッセージにはアクセスできなくなります。"
+            )
+        ) {
             return;
         }
 
@@ -138,7 +142,8 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
                     <div className="channelSettingsDanger">
                         <h3>危険な操作</h3>
                         <p>
-                            チャンネルを削除すると、すべてのメッセージも失われます。
+                            チャンネルを削除すると、このチャンネルのメッセージには二度とアクセスできなくなります。
+                            （サーバー上の自動削除は行われません）
                         </p>
                         <button
                             className="channelSettingsDeleteButton"
