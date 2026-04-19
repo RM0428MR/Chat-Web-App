@@ -66,7 +66,7 @@ service cloud.firestore {
     // クライアント経由の改ざん (javascript:, data:, http: など) を防ぐ。
     function isValidAttachment(a) {
       return a is map
-        && a.keys().hasOnly(["name", "url", "type", "size"])
+        && a.keys().hasOnly(["name", "url", "type", "size", "spoiler"])
         && a.name is string
         && a.name.size() >= 1
         && a.name.size() <= 255
@@ -77,7 +77,8 @@ service cloud.firestore {
         && a.type.size() <= 100
         && a.size is int
         && a.size >= 0
-        && a.size <= 10485760;
+        && a.size <= 10485760
+        && (!('spoiler' in a.keys()) || a.spoiler is bool);
     }
 
     function areValidAttachments(list) {
