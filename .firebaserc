@@ -1,5 +1,12 @@
 {
   "projects": {
-    "default": "chat-app-ryo-1234"
+    "default": "chat-app-mr-1234"
+  },
+  "targets": {
+    "chat-app-mr-1234": {
+      "hosting": {
+        "app": ["chat-app-mr-1234"]
+      }
+    }
   }
 }

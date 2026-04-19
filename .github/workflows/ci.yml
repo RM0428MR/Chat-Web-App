@@ -86,12 +86,34 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: npm install -g firebase-tools@13
+      - run: npm install -g firebase-tools@13.35.1
       - run: pnpm install --frozen-lockfile
         working-directory: chat-app
       - name: Run rules tests against emulator
         working-directory: .
         run: firebase emulators:exec --project demo-chat-app-rules-test --only firestore,storage "cd chat-app && pnpm test:rules"
+
+  commitlint:
+    name: commitlint
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: chat-app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+          cache-dependency-path: chat-app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: chat-app
+      - name: Validate PR commit messages
+        working-directory: chat-app
+        run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
 
   audit:
     name: pnpm audit
@@ -110,7 +132,6 @@ jobs:
         working-directory: chat-app
       - run: pnpm audit --prod --audit-level=high
         working-directory: chat-app
-        continue-on-error: true
 
   build:
     name: Build
