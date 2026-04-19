@@ -2,17 +2,16 @@ import { useCallback, useState } from "react";
 import { useAppDispatch } from "../app/hooks";
 import { addToast } from "../features/uiSlice";
 import type { FileWithPreview } from "./useFileUpload";
-import useFileUpload from "./useFileUpload";
+import { useFileUpload } from "./useFileUpload";
+import { MAX_ATTACHMENT_FILES } from "../constants/upload";
 
-const MAX_PENDING_FILES = 5;
-
-interface UseFileAttachmentsArgs {
+type UseFileAttachmentsArgs = {
     channelId: string | null;
     uploading: boolean;
     validateFiles: ReturnType<typeof useFileUpload>["validateFiles"];
-}
+};
 
-interface UseFileAttachmentsResult {
+type UseFileAttachmentsResult = {
     pendingFiles: FileWithPreview[];
     clearPendingFiles: () => void;
     dragOver: boolean;
@@ -22,13 +21,13 @@ interface UseFileAttachmentsResult {
     onDragOver: (e: React.DragEvent) => void;
     onDragLeave: (e: React.DragEvent) => void;
     onDrop: (e: React.DragEvent) => void;
-}
+};
 
 /**
  * 添付ファイルの状態とドラッグ&ドロップ/input ハンドラを集約する。
  * `uploadFiles` 呼び出しは利用側に残し、ここでは純粋に選択済みキューを管理する。
  */
-export default function useFileAttachments({
+export function useFileAttachments({
     channelId,
     uploading,
     validateFiles,
@@ -46,11 +45,11 @@ export default function useFileAttachments({
             if (valid.length === 0) return;
             setPendingFiles((prev) => {
                 const combined = [...prev, ...valid];
-                if (combined.length > MAX_PENDING_FILES) {
+                if (combined.length > MAX_ATTACHMENT_FILES) {
                     dispatch(
                         addToast({
                             kind: "error",
-                            message: `一度に添付できるファイルは最大${MAX_PENDING_FILES}件です。`,
+                            message: `一度に添付できるファイルは最大${MAX_ATTACHMENT_FILES}件です。`,
                         }),
                     );
                     return prev;

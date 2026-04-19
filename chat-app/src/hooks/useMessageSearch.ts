@@ -3,14 +3,14 @@ import { MessageDocument } from "../Types";
 
 const MAX_SEARCHABLE_MESSAGES = 300;
 
-interface UseMessageSearchResult {
+type UseMessageSearchResult = {
     query: string;
     setQuery: (q: string) => void;
     filteredMessages: MessageDocument[];
     isFiltering: boolean;
-}
+};
 
-const useMessageSearch = (messages: MessageDocument[]): UseMessageSearchResult => {
+export const useMessageSearch = (messages: MessageDocument[]): UseMessageSearchResult => {
     const [query, setQuery] = useState("");
     const deferredQuery = useDeferredValue(query);
     const isFiltering = query !== deferredQuery;
@@ -32,5 +32,3 @@ const useMessageSearch = (messages: MessageDocument[]): UseMessageSearchResult =
 
     return { query, setQuery, filteredMessages, isFiltering };
 };
-
-export default useMessageSearch;

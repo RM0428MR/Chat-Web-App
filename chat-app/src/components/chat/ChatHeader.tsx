@@ -3,11 +3,14 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import SearchIcon from "@mui/icons-material/Search";
-import PinnedMessages from "./PinnedMessages";
-import MemberList from "./MemberList";
+import { PinnedMessages } from "./PinnedMessages";
+import { MemberList } from "./MemberList";
 import type { MessageDocument } from "../../Types";
+import type { ChannelMember } from "../../hooks/useChannelMembers";
+import type { UserInfo } from "../../hooks/useUsers";
+import { MESSAGE_SEARCH_QUERY_MAX_LENGTH } from "../../constants/validation";
 
-type Props = {
+type ChatHeaderProps = {
     channelName: string | null;
     isDirectMessage: boolean;
     channelId: string | null;
@@ -23,11 +26,17 @@ type Props = {
     onNavigateToMessage: (messageId: string) => void;
     showMemberList: boolean;
     onToggleMemberList: () => void;
+    currentUserId: string;
+    members: ChannelMember[];
+    membersLoading: boolean;
+    membersError: string | null;
+    users: UserInfo[];
+    usersLoading: boolean;
     showBackButton: boolean;
     onBack?: () => void;
 };
 
-const ChatHeader = ({
+export const ChatHeader = ({
     channelName,
     isDirectMessage,
     channelId,
@@ -43,9 +52,15 @@ const ChatHeader = ({
     onNavigateToMessage,
     showMemberList,
     onToggleMemberList,
+    currentUserId,
+    members,
+    membersLoading,
+    membersError,
+    users,
+    usersLoading,
     showBackButton,
     onBack,
-}: Props) => {
+}: ChatHeaderProps) => {
     const hasActiveChannel = Boolean(channelId);
 
     return (
@@ -115,6 +130,12 @@ const ChatHeader = ({
                                 channelId={channelId}
                                 memberMap={memberMap}
                                 isPublic={channelIsPublic}
+                                currentUserId={currentUserId}
+                                members={members}
+                                membersLoading={membersLoading}
+                                membersError={membersError}
+                                users={users}
+                                usersLoading={usersLoading}
                                 onClose={onToggleMemberList}
                             />
                         )}
@@ -131,7 +152,7 @@ const ChatHeader = ({
                         placeholder="読み込み済みメッセージを検索"
                         value={searchQuery}
                         onChange={(e) => onSearchChange(e.target.value)}
-                        maxLength={100}
+                        maxLength={MESSAGE_SEARCH_QUERY_MAX_LENGTH}
                         aria-describedby="header-search-help"
                         disabled={!hasActiveChannel}
                     />
@@ -144,5 +165,3 @@ const ChatHeader = ({
         </header>
     );
 };
-
-export default ChatHeader;

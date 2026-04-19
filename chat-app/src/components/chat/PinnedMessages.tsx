@@ -5,7 +5,7 @@ import PushPinIcon from "@mui/icons-material/PushPin";
 import CloseIcon from "@mui/icons-material/Close";
 import type { MessageDocument } from "../../Types";
 
-type Props = {
+type PinnedMessagesProps = {
     pinnedMessages: MessageDocument[];
     loading: boolean;
     onUnpin: (messageId: string) => void;
@@ -16,7 +16,7 @@ type Props = {
 const sliceGraphemes = (text: string, length: number) =>
     Array.from(text).slice(0, length).join("");
 
-const PinnedMessages = ({ pinnedMessages, loading, onUnpin, onClose, onNavigate }: Props) => {
+export const PinnedMessages = ({ pinnedMessages, loading, onUnpin, onClose, onNavigate }: PinnedMessagesProps) => {
     const rafRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -97,5 +97,3 @@ const PinnedMessages = ({ pinnedMessages, loading, onUnpin, onClose, onNavigate 
         </aside>
     );
 };
-
-export default PinnedMessages;

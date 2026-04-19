@@ -29,14 +29,20 @@ const highlightMentions = (text: string): ReactNode[] => {
     return parts.length > 0 ? parts : [text];
 };
 
-type Props = {
+type MentionTextProps = {
     children?: ReactNode;
 };
 
 const renderChildren = (children: ReactNode): ReactNode => {
     if (Array.isArray(children)) {
         return children.map((child, i) =>
-            typeof child === "string" ? <span key={i}>{highlightMentions(child)}</span> : child
+            typeof child === "string" ? (
+                <span key={`mention-text-${i}:${child.length}`}>
+                    {highlightMentions(child)}
+                </span>
+            ) : (
+                child
+            )
         );
     }
     if (typeof children === "string") {
@@ -45,7 +51,5 @@ const renderChildren = (children: ReactNode): ReactNode => {
     return children;
 };
 
-const MentionText = memo(({ children }: Props) => <>{renderChildren(children)}</>);
+export const MentionText = memo(({ children }: MentionTextProps) => <>{renderChildren(children)}</>);
 MentionText.displayName = "MentionText";
-
-export default MentionText;

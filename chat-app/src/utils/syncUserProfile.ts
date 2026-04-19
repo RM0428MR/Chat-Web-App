@@ -6,6 +6,7 @@ import {
     updateDoc,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
 type SyncUserProfileInput = {
     uid: string;
@@ -13,16 +14,16 @@ type SyncUserProfileInput = {
     photoUrl: string | null | undefined;
 };
 
-const FALLBACK_DISPLAY_NAME = "ユーザー";
+const SYNC_FALLBACK_DISPLAY_NAME = "ユーザー";
 
 export const syncUserProfile = async ({
     uid,
     displayName,
     photoUrl,
 }: SyncUserProfileInput): Promise<void> => {
-    const trimmedName = displayName?.trim() || FALLBACK_DISPLAY_NAME;
-    const userRef = doc(db, "users", uid);
-    const publicProfileRef = doc(db, "publicProfiles", uid);
+    const trimmedName = displayName?.trim() || SYNC_FALLBACK_DISPLAY_NAME;
+    const userRef = doc(db, FIRESTORE_PATHS.USERS, uid);
+    const publicProfileRef = doc(db, FIRESTORE_PATHS.PUBLIC_PROFILES, uid);
     const existingUser = await getDoc(userRef);
     const nextProfileData = {
         displayName: trimmedName,

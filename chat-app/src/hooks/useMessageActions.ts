@@ -18,20 +18,21 @@ import {
     humanizeFirebaseError,
     reportError,
 } from "../utils/reportError";
+import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
-interface UseMessageActionsArgs {
+type UseMessageActionsArgs = {
     channelId: string | null;
     buildMessageTextData: (
         text: string,
     ) => Promise<{ text: string; textFileUrl?: string }>;
     findMessage: (id: string) => MessageDocument | undefined;
-}
+};
 
-interface UseMessageActionsResult {
+type UseMessageActionsResult = {
     editMessage: (message: MessageDocument, newText: string) => Promise<void>;
     deleteMessage: (message: MessageDocument) => Promise<void>;
     pinMessage: (messageId: string, pinned: boolean) => Promise<void>;
-}
+};
 
 /**
  * メッセージの編集 / 削除 / ピン操作を集約する。
@@ -39,7 +40,7 @@ interface UseMessageActionsResult {
  * - すべて Firestore `updateDoc` を発行し、失敗時は `reportError` + toast で可視化
  * - 送信本体 (`doSend`) とは独立しているので、retry 状態には触らない
  */
-export default function useMessageActions({
+export function useMessageActions({
     channelId,
     buildMessageTextData,
     findMessage,
@@ -50,7 +51,7 @@ export default function useMessageActions({
         async (message: MessageDocument, newText: string) => {
             if (!channelId) return;
             try {
-                const msgRef = doc(db, "channels", channelId, "messages", message.id);
+                const msgRef = doc(db, FIRESTORE_PATHS.CHANNELS, channelId, FIRESTORE_PATHS.MESSAGES, message.id);
                 const { text, textFileUrl } = await buildMessageTextData(newText);
                 await updateDoc(
                     msgRef,
@@ -78,7 +79,7 @@ export default function useMessageActions({
         async (message: MessageDocument) => {
             if (!channelId) return;
             try {
-                const msgRef = doc(db, "channels", channelId, "messages", message.id);
+                const msgRef = doc(db, FIRESTORE_PATHS.CHANNELS, channelId, FIRESTORE_PATHS.MESSAGES, message.id);
                 await updateDoc(
                     msgRef,
                     buildDeletedMessagePayload(message, serverTimestamp()),
@@ -102,7 +103,7 @@ export default function useMessageActions({
             const message = findMessage(messageId);
             if (!message) return;
             try {
-                const msgRef = doc(db, "channels", channelId, "messages", messageId);
+                const msgRef = doc(db, FIRESTORE_PATHS.CHANNELS, channelId, FIRESTORE_PATHS.MESSAGES, messageId);
                 await updateDoc(
                     msgRef,
                     buildPinnedMessagePayload(

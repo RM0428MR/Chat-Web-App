@@ -25,7 +25,7 @@ vi.mock("firebase/firestore", () => ({
 vi.mock("../firebase", () => ({ db: {} }));
 vi.mock("../utils/reportError", () => ({ reportError: vi.fn() }));
 
-import useChannelMembers from "./useChannelMembers";
+import { useChannelMembers } from "./useChannelMembers";
 
 const buildDoc = (
     id: string,

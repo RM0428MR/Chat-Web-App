@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import useDraft from "./useDraft";
+import { useDraft } from "./useDraft";
 
 const KEY = (id: string) => `chat-draft-${id}`;
 

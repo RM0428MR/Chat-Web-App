@@ -4,17 +4,35 @@ import { db } from "../firebase";
 import { useAppDispatch } from "../app/hooks";
 import { addToast } from "../features/uiSlice";
 import { reportError } from "../utils/reportError";
+import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
-interface UseChannelMetaResult {
+type UseChannelMetaResult = {
     memberMap: Record<string, boolean> | undefined;
     channelIsPublic: boolean;
-}
+};
+
+/**
+ * memberMap の shallow 等価判定。JSON.stringify だとキー順序に依存し、
+ * Firestore が順序を変えて返した際に誤って「変更あり」と判定されるため、
+ * キー集合と値を明示的に比較する。
+ */
+const isSameMemberMap = (
+    a: Record<string, boolean> | undefined,
+    b: Record<string, boolean> | undefined,
+): boolean => {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    const aKeys = Object.keys(a);
+    const bKeys = Object.keys(b);
+    if (aKeys.length !== bKeys.length) return false;
+    return aKeys.every((k) => a[k] === b[k]);
+};
 
 /**
  * チャンネルドキュメントを購読し、メンバーマップと公開フラグを返す。
  * `channelId` が null のときはリセット値 (undefined / false) を返す。
  */
-export default function useChannelMeta(
+export function useChannelMeta(
     channelId: string | null,
 ): UseChannelMetaResult {
     const dispatch = useAppDispatch();
@@ -30,19 +48,16 @@ export default function useChannelMeta(
             return;
         }
 
-        const channelRef = doc(db, "channels", channelId);
+        const channelRef = doc(db, FIRESTORE_PATHS.CHANNELS, channelId);
         return onSnapshot(
             channelRef,
             (snapshot) => {
                 const data = snapshot.data();
                 const next =
                     (data?.members as Record<string, boolean>) ?? undefined;
-                setMemberMap((prev) => {
-                    if (JSON.stringify(prev) === JSON.stringify(next)) {
-                        return prev;
-                    }
-                    return next;
-                });
+                setMemberMap((prev) =>
+                    isSameMemberMap(prev, next) ? prev : next,
+                );
                 setChannelIsPublic(data?.isPublic === true);
             },
             (err) => {

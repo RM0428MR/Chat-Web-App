@@ -5,7 +5,7 @@ import { markChannelRead } from "./channelReadState";
 
 type MarkAsReadTarget = Pick<ChannelDocument, "id" | "lastMessageAt"> | string | null | undefined;
 
-const useMarkAsRead = () => {
+export const useMarkAsRead = () => {
     const user = useAppSelector((state) => state.user.user);
 
     return useCallback(
@@ -19,5 +19,3 @@ const useMarkAsRead = () => {
         [user]
     );
 };
-
-export default useMarkAsRead;

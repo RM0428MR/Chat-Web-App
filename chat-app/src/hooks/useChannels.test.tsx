@@ -31,7 +31,7 @@ vi.mock("../app/hooks", () => ({
 
 vi.mock("../utils/reportError", () => ({ reportError: vi.fn() }));
 
-import useChannels from "./useChannels";
+import { useChannels } from "./useChannels";
 
 const buildDoc = (
     id: string,

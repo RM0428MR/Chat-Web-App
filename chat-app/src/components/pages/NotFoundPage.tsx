@@ -2,10 +2,12 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import "./NotFoundPage.scss";
 
-const NotFoundPage = () => {
+const NOT_FOUND_TITLE = "404 ページが見つかりません";
+
+export const NotFoundPage = () => {
     useEffect(() => {
         const previousTitle = document.title;
-        document.title = "404 ページが見つかりません";
+        document.title = NOT_FOUND_TITLE;
         return () => {
             document.title = previousTitle;
         };
@@ -21,5 +23,3 @@ const NotFoundPage = () => {
         </main>
     );
 };
-
-export default NotFoundPage;

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import ReactionBar, { type Reaction } from "./ReactionBar";
+import { ReactionBar, type Reaction } from "./ReactionBar";
 
 describe("ReactionBar", () => {
     it("renders nothing when reactions is empty", () => {

@@ -1,63 +1,49 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./Chat.scss";
-import ChatAttachmentPreview from "./ChatAttachmentPreview";
-import ChatHeader from "./ChatHeader";
-import ChatMessage from "./ChatMessage";
-import MentionAutocomplete from "./MentionAutocomplete";
+import { ChatAttachmentPreview } from "./ChatAttachmentPreview";
+import { ChatHeader } from "./ChatHeader";
+import { ChatMessage } from "./ChatMessage";
+import { MentionAutocomplete } from "./MentionAutocomplete";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import {
-    collection,
-    doc,
-    getDoc,
-    serverTimestamp,
-    updateDoc,
-    setDoc,
-} from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "../../firebase";
-import useSubCollection from "../../hooks/useSubCollection";
-import useMessageSearch from "../../hooks/useMessageSearch";
-import useDraft from "../../hooks/useDraft";
-import useFileUpload from "../../hooks/useFileUpload";
-import useUsers from "../../hooks/useUsers";
-import useChannels from "../../hooks/useChannels";
-import useTypingIndicator from "../../hooks/useTypingIndicator";
-import TypingIndicator from "./TypingIndicator";
-import useMarkAsRead from "../../hooks/useMarkAsRead";
-import useMentionAutocomplete from "../../hooks/useMentionAutocomplete";
-import useChatScroll from "../../hooks/useChatScroll";
-import useMessageActions from "../../hooks/useMessageActions";
-import useChannelMeta from "../../hooks/useChannelMeta";
-import useFileAttachments from "../../hooks/useFileAttachments";
-import usePinnedMessages from "../../hooks/usePinnedMessages";
+import { storage } from "../../firebase";
+import { useSubCollection } from "../../hooks/useSubCollection";
+import { useMessageSearch } from "../../hooks/useMessageSearch";
+import { useDraft } from "../../hooks/useDraft";
+import { useFileUpload } from "../../hooks/useFileUpload";
+import { useUsers } from "../../hooks/useUsers";
+import { useChannels } from "../../hooks/useChannels";
+import { useChannelMembers } from "../../hooks/useChannelMembers";
+import { useTypingIndicator } from "../../hooks/useTypingIndicator";
+import { TypingIndicator } from "./TypingIndicator";
+import { useMarkAsRead } from "../../hooks/useMarkAsRead";
+import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
+import { useChatScroll } from "../../hooks/useChatScroll";
+import { useMessageActions } from "../../hooks/useMessageActions";
+import { useChannelMeta } from "../../hooks/useChannelMeta";
+import { useFileAttachments } from "../../hooks/useFileAttachments";
+import { usePinnedMessages } from "../../hooks/usePinnedMessages";
+import { useSendMessage } from "../../hooks/useSendMessage";
+import { useToggleReaction } from "../../hooks/useToggleReaction";
 import { addToast } from "../../features/uiSlice";
-import type { MessageDocument } from "../../Types";
-import {
-    humanizeFirebaseError,
-    isNonRetryableFirebaseError,
-    reportError,
-} from "../../utils/reportError";
+import type { Attachment, MessageDocument } from "../../Types";
+import { humanizeFirebaseError, reportError } from "../../utils/reportError";
+import { FIRESTORE_PATHS } from "../../constants/firestorePaths";
+import { ACCEPT_ATTACHMENT_MIME } from "../../constants/upload";
+import { storagePaths } from "../../constants/storagePaths";
 
-type Props = {
+type ChatProps = {
     isMobileViewport?: boolean;
     mobileView?: "channelList" | "chat";
     onMobileBack?: () => void;
 };
 
-const MAX_RETRIES = 2;
 const TEXT_FILE_THRESHOLD = 2000;
 const PREVIEW_LENGTH = 200;
-
-type MessageAttachment = {
-    name: string;
-    url: string;
-    type: string;
-    size: number;
-    spoiler?: boolean;
-};
+const MESSAGE_HIGHLIGHT_DURATION_MS = 2000;
 
 const buildReplyPreview = (message: MessageDocument) => ({
     id: message.id,
@@ -66,24 +52,18 @@ const buildReplyPreview = (message: MessageDocument) => ({
     deleted: message.deleted,
 });
 
-const Chat = ({
+export const Chat = ({
     isMobileViewport = false,
     mobileView = "chat",
     onMobileBack,
-}: Props) => {
-    const [sendError, setSendError] = useState<string | null>(null);
-    const [retryPayload, setRetryPayload] = useState<{
-        text: string;
-        replyTo?: MessageDocument["replyTo"];
-        attachments: MessageAttachment[];
-        mentionedUids: string[];
-    } | null>(null);
+}: ChatProps) => {
     const [showPinnedMessages, setShowPinnedMessages] = useState(false);
     const [showMemberList, setShowMemberList] = useState(false);
     const [spoilerMode, setSpoilerMode] = useState(false);
     const [replyTarget, setReplyTarget] = useState<MessageDocument | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const dispatch = useAppDispatch();
 
     const channelId = useAppSelector((state) => state.channel.channelId);
@@ -96,11 +76,11 @@ const Chat = ({
         loadMore,
         hasMore,
         loadingMore,
-    } = useSubCollection("channels", "messages");
+    } = useSubCollection(FIRESTORE_PATHS.CHANNELS, FIRESTORE_PATHS.MESSAGES);
     const { query: searchQuery, setQuery: setSearchQuery, filteredMessages, isFiltering } = useMessageSearch(messages);
     const [inputText, setInputText] = useDraft(channelId);
     const { uploadFiles, uploading, progress, error: uploadError, validateFiles } = useFileUpload();
-    const { users } = useUsers();
+    const { users, loading: usersLoading } = useUsers();
     const { typingUsers, sendTyping, clearTyping } = useTypingIndicator(channelId);
     const markAsRead = useMarkAsRead();
 
@@ -115,7 +95,13 @@ const Chat = ({
         useChatScroll({ messages, loadMore, loadingMore, hasMore, loading });
 
     const { memberMap, channelIsPublic } = useChannelMeta(channelId);
+    const {
+        members,
+        loading: membersLoading,
+        error: membersError,
+    } = useChannelMembers(channelId, memberMap);
     const { pinnedMessages, loading: pinnedMessagesLoading } = usePinnedMessages();
+    const toggleReaction = useToggleReaction(channelId);
 
     const {
         pendingFiles,
@@ -128,8 +114,12 @@ const Chat = ({
         onDrop: handleDrop,
     } = useFileAttachments({ channelId, uploading, validateFiles });
 
-    const displayMessages = (searchQuery.trim() ? filteredMessages : messages).filter(
-        (message) => !message.deleted
+    const displayMessages = useMemo(
+        () =>
+            (searchQuery.trim() ? filteredMessages : messages).filter(
+                (message) => !message.deleted,
+            ),
+        [searchQuery, filteredMessages, messages],
     );
     const currentChannelDocument = useMemo(
         () => channels.find((channel) => channel.id === channelId) ?? null,
@@ -151,26 +141,7 @@ const Chat = ({
     const isDirectMessage = currentChannelDocument?.isDM === true;
     const canSend = Boolean(channelId && user && (inputText.trim() || pendingFiles.length > 0));
 
-    const sendAbortRef = useRef<AbortController | null>(null);
-
-    useEffect(() => {
-        setSendError(null);
-        setRetryPayload(null);
-        mention.consumeMentionedUids("");
-        mention.closeMention();
-        setShowMemberList(false);
-        setReplyTarget(null);
-        sendAbortRef.current?.abort();
-        sendAbortRef.current = null;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [channelId]);
-
-    useEffect(() => {
-        return () => {
-            sendAbortRef.current?.abort();
-            sendAbortRef.current = null;
-        };
-    }, []);
+    const { consumeMentionedUids, closeMention } = mention;
 
     useEffect(() => {
         if (!isMobileViewport || mobileView === "chat") return;
@@ -191,14 +162,20 @@ const Chat = ({
         });
     }, [channelId, latestMessage?.id, latestMessage?.createdAt, markAsRead]);
 
-    const uploadTextFile = async (text: string, channelId: string, uid: string): Promise<string> => {
-        const timestamp = Date.now();
-        const filePath = `text-messages/${channelId}/${timestamp}_${uid}_message.txt`;
-        const fileRef = ref(storage, filePath);
-        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-        await uploadBytes(fileRef, blob);
-        return getDownloadURL(fileRef);
-    };
+    const uploadTextFile = useCallback(
+        async (text: string, targetChannelId: string, uid: string): Promise<string> => {
+            const timestamp = Date.now();
+            const filePath = storagePaths.textMessage(
+                targetChannelId,
+                `${timestamp}_${uid}_message.txt`,
+            );
+            const fileRef = ref(storage, filePath);
+            const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+            await uploadBytes(fileRef, blob);
+            return getDownloadURL(fileRef);
+        },
+        [],
+    );
 
     const buildMessageTextData = useCallback(
         async (text: string): Promise<{ text: string; textFileUrl?: string }> => {
@@ -216,135 +193,49 @@ const Chat = ({
 
             return { text: normalizedText };
         },
-        [channelId, user]
+        [channelId, user, uploadTextFile],
     );
 
-    const doSend = async (
-        text: string,
-        replyTo: MessageDocument["replyTo"],
-        retriesLeft = MAX_RETRIES,
-        attachments: MessageAttachment[] = [],
-        mentionedUids: string[] = [],
-        signal?: AbortSignal
-    ) => {
-        if (!channelId || !user) return;
-        if (signal?.aborted) return;
+    const handleSendSuccess = useCallback(() => {
+        setInputText("");
+        setReplyTarget(null);
+    }, [setInputText]);
 
-        const author = {
-            uid: user.uid,
-            displayName: user.displayName ?? "不明なユーザー",
-            photoUrl: user.photoUrl,
-        };
+    const {
+        send,
+        retry: handleRetry,
+        sendError,
+        retryPayload,
+        clearState: clearSendState,
+    } = useSendMessage({
+        channelId,
+        user,
+        buildMessageTextData,
+        onSuccess: handleSendSuccess,
+        onTypingClear: clearTyping,
+    });
 
-        try {
-            const { text: displayText, textFileUrl } = await buildMessageTextData(text);
-            if (signal?.aborted) return;
-            const channelRef = doc(db, "channels", channelId);
-            const messageRef = doc(collection(db, "channels", channelId, "messages"));
-            const channelSnapshot = await getDoc(channelRef);
-            if (signal?.aborted) return;
-            const channelData = channelSnapshot.data() as
-                | {
-                      isPublic?: boolean;
-                      members?: Record<string, boolean>;
-                  }
-                | undefined;
-            const shouldJoinPublicChannel =
-                channelData?.isPublic === true && channelData.members?.[user.uid] !== true;
-
-            const messageData: Record<string, unknown> = {
-                text: displayText,
-                author,
-                ...(replyTo ? { replyTo } : {}),
-                mentioned: mentionedUids,
-                edited: false,
-                deleted: false,
-                pinned: false,
-                pinnedAt: null,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-            };
-
-            if (textFileUrl) {
-                messageData.textFileUrl = textFileUrl;
-            }
-            if (attachments.length > 0) {
-                messageData.attachments = attachments;
-            }
-
-            // メンバー追加を先に確定させないと、メッセージ作成の
-            // セキュリティルール (isChannelMember) が通らない
-            if (shouldJoinPublicChannel) {
-                await setDoc(
-                    channelRef,
-                    {
-                        members: {
-                            [user.uid]: true,
-                        },
-                    },
-                    { merge: true }
-                );
-                if (signal?.aborted) return;
-            }
-
-            await setDoc(messageRef, messageData);
-            if (signal?.aborted) return;
-            clearTyping();
-            try {
-                await updateDoc(channelRef, {
-                    lastMessageAt: serverTimestamp(),
-                });
-            } catch (channelUpdateError) {
-                reportError(channelUpdateError, "Chat.updateLastMessageAt", {
-                    channelId,
-                    messageId: messageRef.id,
-                });
-            }
-            setInputText("");
-            setSendError(null);
-            setRetryPayload(null);
-            setReplyTarget(null);
-        } catch (err) {
-            if (signal?.aborted) return;
-            reportError(err, "Chat.doSend", {
-                channelId,
-                retriesLeft,
-                hasAttachments: attachments.length > 0,
-                mentionCount: mentionedUids.length,
-            });
-            const nonRetryable = isNonRetryableFirebaseError(err);
-            if (retriesLeft > 0 && !nonRetryable) {
-                setSendError(`送信に失敗しました。リトライ中… (残り${retriesLeft}回)`);
-                await new Promise((r) => setTimeout(r, 1000));
-                if (signal?.aborted) return;
-                return doSend(text, replyTo, retriesLeft - 1, attachments, mentionedUids, signal);
-            }
-            const message = humanizeFirebaseError(err);
-            setSendError(nonRetryable ? message : "送信に失敗しました。「再送信」ボタンで再試行できます。");
-            setRetryPayload(
-                nonRetryable
-                    ? null
-                    : { text, replyTo, attachments, mentionedUids }
-            );
-            dispatch(addToast({ kind: "error", message }));
-        }
-    };
+    useEffect(() => {
+        clearSendState();
+        consumeMentionedUids("");
+        closeMention();
+        setShowMemberList(false);
+        setReplyTarget(null);
+    }, [channelId, clearSendState, consumeMentionedUids, closeMention]);
 
     const sendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setSendError(null);
         const trimmedMessage = inputText.trim();
 
         if (!channelId || !user) return;
         if (!trimmedMessage && pendingFiles.length === 0) return;
 
-        // Upload files first if any
-        let attachments: MessageAttachment[] = [];
+        let attachments: Attachment[] = [];
         if (pendingFiles.length > 0) {
             try {
                 attachments = await uploadFiles(channelId, pendingFiles);
                 if (spoilerMode) {
-                    attachments = attachments.map(a => ({ ...a, spoiler: true }));
+                    attachments = attachments.map((a) => ({ ...a, spoiler: true }));
                 }
                 clearPendingFiles();
                 setSpoilerMode(false);
@@ -357,40 +248,20 @@ const Chat = ({
                     addToast({
                         kind: "error",
                         message: humanizeFirebaseError(err),
-                    })
+                    }),
                 );
                 return;
             }
         }
 
-        const uids = mention.consumeMentionedUids(trimmedMessage);
-        mention.closeMention();
-        sendAbortRef.current?.abort();
-        const controller = new AbortController();
-        sendAbortRef.current = controller;
-        await doSend(
-            trimmedMessage || "",
-            replyTarget ? buildReplyPreview(replyTarget) : undefined,
-            MAX_RETRIES,
+        const uids = consumeMentionedUids(trimmedMessage);
+        closeMention();
+        await send({
+            text: trimmedMessage || "",
+            replyTo: replyTarget ? buildReplyPreview(replyTarget) : undefined,
             attachments,
-            uids,
-            controller.signal
-        );
-    };
-
-    const handleRetry = async () => {
-        if (!retryPayload) return;
-        sendAbortRef.current?.abort();
-        const controller = new AbortController();
-        sendAbortRef.current = controller;
-        await doSend(
-            retryPayload.text,
-            retryPayload.replyTo,
-            MAX_RETRIES,
-            retryPayload.attachments,
-            retryPayload.mentionedUids,
-            controller.signal
-        );
+            mentionedUids: uids,
+        });
     };
 
     const findMessage = useCallback(
@@ -407,12 +278,27 @@ const Chat = ({
         const container = chatMessageRef.current;
         if (!container) return;
         const target = container.querySelector(`[data-message-id="${messageId}"]`);
-        if (target) {
-            target.scrollIntoView({ behavior: "smooth", block: "center" });
-            target.classList.add("message--highlight");
-            setTimeout(() => target.classList.remove("message--highlight"), 2000);
+        if (!target) return;
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.classList.add("message--highlight");
+        if (highlightTimerRef.current) {
+            clearTimeout(highlightTimerRef.current);
         }
-    }, []);
+        highlightTimerRef.current = setTimeout(() => {
+            target.classList.remove("message--highlight");
+            highlightTimerRef.current = null;
+        }, MESSAGE_HIGHLIGHT_DURATION_MS);
+    }, [chatMessageRef]);
+
+    useEffect(
+        () => () => {
+            if (highlightTimerRef.current) {
+                clearTimeout(highlightTimerRef.current);
+                highlightTimerRef.current = null;
+            }
+        },
+        [],
+    );
 
     const adjustTextareaHeight = useCallback(() => {
         const textarea = textareaRef.current;
@@ -467,6 +353,12 @@ const Chat = ({
                 onNavigateToMessage={scrollToMessage}
                 showMemberList={showMemberList}
                 onToggleMemberList={() => setShowMemberList((prev) => !prev)}
+                currentUserId={user?.uid ?? ""}
+                members={members}
+                membersLoading={membersLoading}
+                membersError={membersError}
+                users={users}
+                usersLoading={usersLoading}
                 showBackButton={isMobileViewport}
                 onBack={onMobileBack}
             />
@@ -539,6 +431,8 @@ const Chat = ({
                                 key={`${channelId ?? "no-channel"}:${msg.id}`}
                                 message={msg}
                                 isOwn={msg.author.uid === user?.uid}
+                                currentUserId={user?.uid ?? ""}
+                                onToggleReaction={toggleReaction}
                                 onEdit={handleEditMessage}
                                 onDelete={handleDeleteMessage}
                                 onPin={handlePinMessage}
@@ -571,7 +465,7 @@ const Chat = ({
                     ref={fileInputRef}
                     type="file"
                     multiple
-                    accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain"
+                    accept={ACCEPT_ATTACHMENT_MIME}
                     onChange={handleFileInputChange}
                     className="u-hidden"
                 />
@@ -597,8 +491,7 @@ const Chat = ({
                 )}
                 <form onSubmit={sendMessage} aria-label="メッセージ送信" className="u-relative">
                     <MentionAutocomplete
-                        users={users}
-                        queryText={mention.mentionQuery}
+                        suggestions={mention.mentionSuggestions}
                         visible={mention.mentionVisible}
                         selectedIndex={mention.mentionIndex}
                         onSelect={mention.selectMention}
@@ -676,5 +569,3 @@ const Chat = ({
         </main>
     );
 };
-
-export default Chat;

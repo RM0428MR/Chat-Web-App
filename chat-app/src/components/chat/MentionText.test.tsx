@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import MentionText from "./MentionText";
+import { MentionText } from "./MentionText";
 
 describe("MentionText", () => {
     it("highlights a mention at the start of the string", () => {

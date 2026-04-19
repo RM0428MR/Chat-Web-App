@@ -11,7 +11,7 @@ vi.mock("../features/uiSlice", () => ({
     addToast: (payload: unknown) => ({ type: "ui/addToast", payload }),
 }));
 
-import useFileAttachments from "./useFileAttachments";
+import { useFileAttachments } from "./useFileAttachments";
 
 const makeValid = (name: string, previewUrl: string | null = null): FileWithPreview => ({
     file: new File([""], name),

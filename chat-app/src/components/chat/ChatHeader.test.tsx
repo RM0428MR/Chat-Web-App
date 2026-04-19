@@ -1,14 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import ChatHeader from "./ChatHeader";
+import { ChatHeader } from "./ChatHeader";
 
 vi.mock("./PinnedMessages", () => ({
-    default: () => <div data-testid="pinned-messages" />,
+    PinnedMessages: () => <div data-testid="pinned-messages" />,
 }));
 
 vi.mock("./MemberList", () => ({
-    default: () => <div data-testid="member-list" />,
+    MemberList: () => <div data-testid="member-list" />,
 }));
 
 describe("ChatHeader", () => {

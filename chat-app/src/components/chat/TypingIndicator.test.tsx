@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import TypingIndicator from "./TypingIndicator";
+import { TypingIndicator } from "./TypingIndicator";
 
 describe("TypingIndicator", () => {
     it("renders nothing when there are no typing users", () => {

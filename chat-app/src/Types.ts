@@ -1,5 +1,6 @@
 import { Timestamp } from "firebase/firestore";
 import { z } from "zod";
+import { DISPLAY_NAME_MAX_LENGTH } from "./constants/validation";
 
 // --- Branded ID types (TYPE-2) ---
 // 型レベルで Channel ID / User ID / Message ID の取り違えを防ぐ。
@@ -18,11 +19,11 @@ export const asMessageId = (value: string): MessageId => value as MessageId;
 
 // --- Auth (Redux store 用 — email は PII 最小化のため保持しない) ---
 
-export interface AuthUser {
+export type AuthUser = {
     uid: string;
     photoUrl: string | null;
     displayName: string | null;
-}
+};
 
 /** displayName が確定している AuthUser。メッセージ送信など Author を組み立てる
  *  ためには displayName が必須なので、型システムで不在ケースを排除する。 */
@@ -43,26 +44,26 @@ export type AuthStatus =
     | { kind: "anonymous" }
     | { kind: "authenticated"; user: AuthUser };
 
-export interface UserState {
+export type UserState = {
     user: AuthUser | null;
-}
+};
 
 // --- Author (Firestore メッセージ埋め込み用 — PII 最小化) ---
 
 export const AuthorSchema = z.object({
     uid: z.string().min(1),
-    displayName: z.string().min(1).max(32),
+    displayName: z.string().min(1).max(DISPLAY_NAME_MAX_LENGTH),
     photoUrl: z.string().nullable(),
 });
 export type Author = z.infer<typeof AuthorSchema>;
 
 // --- Channel ---
 
-export interface ChannelState {
+export type ChannelState = {
     channelId: string | null;
-}
+};
 
-export interface ChannelDocument {
+export type ChannelDocument = {
     id: string;
     channelName: string;
     description: string;
@@ -73,15 +74,15 @@ export interface ChannelDocument {
     isDM: boolean;
     createdAt: Timestamp | null;
     lastMessageAt: Timestamp | null;
-}
+};
 
-export interface UserDocument {
+export type UserDocument = {
     id: string;
     displayName: string;
     photoUrl: string | null;
     createdAt: Timestamp | null;
     updatedAt: Timestamp | null;
-}
+};
 
 // --- Attachment ---
 
@@ -108,7 +109,7 @@ export type PinnedState =
     | { pinned: true; pinnedAt: Timestamp }
     | { pinned: false; pinnedAt: null };
 
-export interface MessageDocument {
+export type MessageDocument = {
     id: string;
     text: string;
     textFileUrl?: string;
@@ -129,7 +130,13 @@ export interface MessageDocument {
     reactions?: Record<string, string[]>;
     createdAt: Timestamp | null;
     updatedAt: Timestamp | null;
-}
+};
+
+/** 個別メッセージに紐づくリアクション集計。emoji ごとに押したユーザー uid の配列を持つ。 */
+export type Reaction = {
+    emoji: string;
+    userIds: string[];
+};
 
 /** 型ガード: メッセージが「ちゃんと」ピン留めされているか。*/
 export const isPinnedMessage = (
@@ -147,11 +154,11 @@ export type ThemeMode = "light" | "dark";
 export type ToastId = Brand<string, "ToastId">;
 export const asToastId = (value: string): ToastId => value as ToastId;
 
-export interface Toast {
+export type Toast = {
     id: ToastId;
     kind: "info" | "success" | "error";
     message: string;
-}
+};
 
 /** 編集中/削除済/ピン留め の派生型。UI 側でステータスに応じた表示切り替えが必要な場合に
  *  `messageStatus(msg)` で取り出して判別する。 */
@@ -175,9 +182,9 @@ export const messageStatus = (
     return { kind: "active" };
 };
 
-export interface UIState {
+export type UIState = {
     theme: ThemeMode;
     sidebarOpen: boolean;
     toasts: Toast[];
     createChannelModalOpen: boolean;
-}
+};

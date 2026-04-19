@@ -4,20 +4,20 @@ import type { MessageDocument } from "../Types";
 const SCROLL_THRESHOLD = 100;
 const INFINITE_SCROLL_ROOT_MARGIN = "200px 0px 0px 0px";
 
-interface UseChatScrollArgs {
+type UseChatScrollArgs = {
     messages: MessageDocument[];
     loadMore: () => void;
     loadingMore: boolean;
     hasMore: boolean;
     loading: boolean;
-}
+};
 
-interface UseChatScrollResult {
+type UseChatScrollResult = {
     chatMessageRef: RefObject<HTMLDivElement>;
     messageEndRef: RefObject<HTMLDivElement>;
     sentinelRef: RefObject<HTMLDivElement>;
     handleScroll: () => void;
-}
+};
 
 /**
  * チャット欄のスクロール制御を集約するフック。
@@ -27,7 +27,7 @@ interface UseChatScrollResult {
  * - 追加読み込み時に scrollHeight を記録してビューポートを維持
  * - IntersectionObserver で sentinel が可視になったら `loadMore` を起動
  */
-export default function useChatScroll({
+export function useChatScroll({
     messages,
     loadMore,
     loadingMore,

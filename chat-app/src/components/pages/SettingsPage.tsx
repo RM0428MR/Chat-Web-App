@@ -9,9 +9,11 @@ import { setTheme, addToast } from "../../features/uiSlice";
 import type { ThemeMode } from "../../Types";
 import { syncUserProfile } from "../../utils/syncUserProfile";
 import { reportError } from "../../utils/reportError";
+import { DISPLAY_NAME_MAX_LENGTH } from "../../constants/validation";
+import { COMMON_MESSAGES } from "../../constants/messages";
 import "./SettingsPage.scss";
 
-const SettingsPage = () => {
+export const SettingsPage = () => {
     const user = useAppSelector((state) => state.user.user);
     const theme = useAppSelector((state) => state.ui.theme);
     const dispatch = useAppDispatch();
@@ -23,27 +25,27 @@ const SettingsPage = () => {
     const handleSaveDisplayName = async (e: React.FormEvent) => {
         e.preventDefault();
         const trimmed = displayName.trim();
-        if (!trimmed || !auth.currentUser) return;
+        if (!trimmed || !auth.currentUser || !user) return;
 
         setSaving(true);
         try {
             await updateProfile(auth.currentUser, { displayName: trimmed });
             await syncUserProfile({
-                uid: user!.uid,
+                uid: user.uid,
                 displayName: trimmed,
-                photoUrl: user!.photoUrl,
+                photoUrl: user.photoUrl,
             });
             dispatch(
                 login({
-                    uid: user!.uid,
+                    uid: user.uid,
                     displayName: trimmed,
-                    photoUrl: user!.photoUrl,
+                    photoUrl: user.photoUrl,
                 })
             );
             dispatch(addToast({ kind: "success", message: "表示名を更新しました" }));
         } catch (err) {
             reportError(err, "SettingsPage.handleSaveDisplayName", {
-                uid: user?.uid ?? null,
+                uid: user.uid,
             });
             dispatch(addToast({ kind: "error", message: "表示名の更新に失敗しました" }));
         } finally {
@@ -59,7 +61,9 @@ const SettingsPage = () => {
             reportError(err, "SettingsPage.handleSignOut", {
                 uid: user?.uid ?? null,
             });
-            dispatch(addToast({ kind: "error", message: "ログアウトに失敗しました" }));
+            dispatch(
+                addToast({ kind: "error", message: COMMON_MESSAGES.LOGOUT_FAILED }),
+            );
         }
     };
 
@@ -87,7 +91,7 @@ const SettingsPage = () => {
                             type="text"
                             value={displayName}
                             onChange={(e) => setDisplayName(e.target.value)}
-                            maxLength={32}
+                            maxLength={DISPLAY_NAME_MAX_LENGTH}
                             required
                         />
                         <button type="submit" disabled={saving || !displayName.trim()}>
@@ -125,5 +129,3 @@ const SettingsPage = () => {
         </main>
     );
 };
-
-export default SettingsPage;

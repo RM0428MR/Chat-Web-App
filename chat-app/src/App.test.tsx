@@ -36,31 +36,31 @@ vi.mock("./features/uiSlice", () => ({
     addToast: (p: unknown) => ({ type: "ui/addToast", payload: p }),
 }));
 vi.mock("./components/chat/Chat", () => ({
-    default: () => <div data-testid="chat" />,
+    Chat: () => <div data-testid="chat" />,
 }));
 vi.mock("./components/sidebar/Sidebar", () => ({
-    default: () => <div data-testid="sidebar" />,
+    Sidebar: () => <div data-testid="sidebar" />,
 }));
 vi.mock("./components/login/Login", () => ({
-    default: () => <div data-testid="login-page" />,
+    Login: () => <div data-testid="login-page" />,
 }));
 vi.mock("./components/pages/NotFoundPage", () => ({
-    default: () => <div data-testid="not-found" />,
+    NotFoundPage: () => <div data-testid="not-found" />,
 }));
 vi.mock("./components/pages/SettingsPage", () => ({
-    default: () => <div data-testid="settings" />,
+    SettingsPage: () => <div data-testid="settings" />,
 }));
 vi.mock("./components/toast/ToastContainer", () => ({
-    default: () => <div data-testid="toasts" />,
+    ToastContainer: () => <div data-testid="toasts" />,
 }));
 vi.mock("./components/modal/CreateChannelModal", () => ({
-    default: () => <div data-testid="create-modal" />,
+    CreateChannelModal: () => <div data-testid="create-modal" />,
 }));
 vi.mock("./utils/ErrorFallBack", () => ({
     ErrorFallBack: () => <div data-testid="error-fallback" />,
 }));
 
-import App from "./App";
+import { App } from "./App";
 
 describe("App", () => {
     beforeEach(() => {

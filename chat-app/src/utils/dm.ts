@@ -1,4 +1,6 @@
 import { ChannelDocument, UserDocument } from "../Types";
+import { COMMON_MESSAGES } from "../constants/messages";
+import { SHORT_UID_LENGTH } from "../constants/ui";
 
 const DM_NAME_PREFIX = /^DM:\s*/i;
 
@@ -33,14 +35,14 @@ export const getDirectMessageLabel = (
     const fallbackName = channel.channelName.replace(DM_NAME_PREFIX, "").trim();
 
     if (!currentUserId) {
-        return fallbackName || "ダイレクトメッセージ";
+        return fallbackName || COMMON_MESSAGES.DIRECT_MESSAGE_LABEL;
     }
 
     const peerId = getDirectMessagePeerId(channel.members, currentUserId);
     if (!peerId) {
-        return fallbackName || "ダイレクトメッセージ";
+        return fallbackName || COMMON_MESSAGES.DIRECT_MESSAGE_LABEL;
     }
 
     const peerDisplayName = usersById.get(peerId)?.displayName?.trim();
-    return peerDisplayName || fallbackName || peerId.slice(0, 8);
+    return peerDisplayName || fallbackName || peerId.slice(0, SHORT_UID_LENGTH);
 };

@@ -17,7 +17,7 @@ vi.mock("../app/hooks", () => ({
         selector({ user: { user: currentUser } }),
 }));
 
-import useUnreadChannels from "./useUnreadChannels";
+import { useUnreadChannels } from "./useUnreadChannels";
 
 const makeChannel = (id: string): ChannelDocument =>
     ({

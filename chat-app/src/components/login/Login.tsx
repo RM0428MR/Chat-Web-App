@@ -31,7 +31,7 @@ const shouldFallbackToRedirect = (err: FirebaseLikeError | null | undefined) => 
     );
 };
 
-const Login = () => {
+export const Login = () => {
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
@@ -135,5 +135,3 @@ const Login = () => {
         </main>
     );
 };
-
-export default Login;

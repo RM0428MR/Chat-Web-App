@@ -5,10 +5,10 @@ import type { PropsWithChildren } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Timestamp } from "firebase/firestore";
 
-import useMessageActions from "./useMessageActions";
-import uiReducer from "../features/uiSlice";
-import userReducer from "../features/userSlice";
-import channelReducer from "../features/channelSlice";
+import { useMessageActions } from "./useMessageActions";
+import { uiReducer } from "../features/uiSlice";
+import { userReducer } from "../features/userSlice";
+import { channelReducer } from "../features/channelSlice";
 import type { MessageDocument } from "../Types";
 
 vi.mock("../firebase", () => ({

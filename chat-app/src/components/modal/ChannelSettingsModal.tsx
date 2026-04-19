@@ -6,16 +6,23 @@ import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { addToast } from "../../features/uiSlice";
 import { setChannelInfo } from "../../features/channelSlice";
 import { ChannelDocument } from "../../Types";
-import Modal from "./Modal";
+import { Modal } from "./Modal";
 import { humanizeFirebaseError, reportError } from "../../utils/reportError";
+import { FIRESTORE_PATHS } from "../../constants/firestorePaths";
+import {
+    CHANNEL_DESCRIPTION_MAX_LENGTH,
+    CHANNEL_NAME_MAX_LENGTH,
+    validateChannelDescription,
+    validateChannelName,
+} from "../../utils/validateChannelName";
 
-type Props = {
+type ChannelSettingsModalProps = {
     open: boolean;
     onClose: () => void;
     channel: ChannelDocument;
 };
 
-const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
+export const ChannelSettingsModal = ({ open, onClose, channel }: ChannelSettingsModalProps) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const user = useAppSelector((state) => state.user.user);
@@ -25,6 +32,7 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState("");
+    const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
     const isOwner = user?.uid === channel.createdBy;
 
@@ -37,25 +45,22 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
     }, [open, channel.channelName, channel.description]);
 
     const handleSave = async () => {
-        const trimmedName = channelName.trim();
-        if (!trimmedName) {
-            setError("チャンネル名を入力してください");
+        const nameResult = validateChannelName(channelName);
+        if (!nameResult.ok) {
+            setError(nameResult.error ?? "");
             return;
         }
-        if (trimmedName.length > 100) {
-            setError("チャンネル名は100文字以内にしてください");
-            return;
-        }
-        if (description.length > 500) {
-            setError("説明は500文字以内にしてください");
+        const descriptionError = validateChannelDescription(description);
+        if (descriptionError) {
+            setError(descriptionError);
             return;
         }
 
         setSaving(true);
         setError("");
         try {
-            await updateDoc(doc(db, "channels", channel.id), {
-                channelName: trimmedName,
+            await updateDoc(doc(db, FIRESTORE_PATHS.CHANNELS, channel.id), {
+                channelName: nameResult.trimmed,
                 description,
             });
             dispatch(addToast({ kind: "success", message: "チャンネル設定を保存しました" }));
@@ -68,19 +73,12 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
         }
     };
 
-    const handleDelete = async () => {
-        if (
-            !window.confirm(
-                "本当にこのチャンネルを削除しますか？この操作は取り消せず、以後このチャンネルのメッセージにはアクセスできなくなります。"
-            )
-        ) {
-            return;
-        }
-
+    const performDelete = async () => {
+        setConfirmDeleteOpen(false);
         setDeleting(true);
         setError("");
         try {
-            await deleteDoc(doc(db, "channels", channel.id));
+            await deleteDoc(doc(db, FIRESTORE_PATHS.CHANNELS, channel.id));
             dispatch(setChannelInfo({ channelId: null }));
             dispatch(addToast({ kind: "success", message: "チャンネルを削除しました" }));
             onClose();
@@ -103,7 +101,7 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
                         type="text"
                         value={channelName}
                         onChange={(e) => setChannelName(e.target.value)}
-                        maxLength={100}
+                        maxLength={CHANNEL_NAME_MAX_LENGTH}
                         required
                     />
                 </div>
@@ -113,7 +111,7 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
                         id="channel-description"
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
-                        maxLength={500}
+                        maxLength={CHANNEL_DESCRIPTION_MAX_LENGTH}
                         rows={3}
                     />
                 </div>
@@ -148,7 +146,7 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
                         <button
                             className="channelSettingsDeleteButton"
                             type="button"
-                            onClick={handleDelete}
+                            onClick={() => setConfirmDeleteOpen(true)}
                             disabled={deleting}
                             aria-label="チャンネルを削除"
                         >
@@ -157,8 +155,32 @@ const ChannelSettingsModal = ({ open, onClose, channel }: Props) => {
                     </div>
                 )}
             </div>
+            <Modal
+                open={confirmDeleteOpen}
+                title="チャンネルの削除を確認"
+                onClose={() => setConfirmDeleteOpen(false)}
+            >
+                <p>
+                    本当にこのチャンネルを削除しますか？この操作は取り消せず、以後このチャンネルのメッセージにはアクセスできなくなります。
+                </p>
+                <div className="modalActions">
+                    <button
+                        type="button"
+                        className="modalCancel"
+                        onClick={() => setConfirmDeleteOpen(false)}
+                    >
+                        キャンセル
+                    </button>
+                    <button
+                        type="button"
+                        className="channelSettingsDeleteButton"
+                        onClick={performDelete}
+                        disabled={deleting}
+                    >
+                        {deleting ? "削除中..." : "削除する"}
+                    </button>
+                </div>
+            </Modal>
         </Modal>
     );
 };
-
-export default ChannelSettingsModal;

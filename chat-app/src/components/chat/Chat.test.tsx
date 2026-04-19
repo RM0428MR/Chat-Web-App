@@ -9,7 +9,7 @@ import {
     updateDoc,
 } from "firebase/firestore";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import Chat from "./Chat";
+import { Chat } from "./Chat";
 import type { MessageDocument } from "../../Types";
 
 const dispatchMock = vi.fn();
@@ -51,7 +51,7 @@ vi.mock("../../app/hooks", () => ({
 }));
 
 vi.mock("../../hooks/useSubCollection", () => ({
-    default: () => ({
+    useSubCollection: () => ({
         subDocuments: messages,
         loading: false,
         error: null,
@@ -62,7 +62,7 @@ vi.mock("../../hooks/useSubCollection", () => ({
 }));
 
 vi.mock("../../hooks/useChannels", () => ({
-    default: () => ({
+    useChannels: () => ({
         documents: [
             {
                 id: "channel-1",
@@ -83,7 +83,7 @@ vi.mock("../../hooks/useChannels", () => ({
 }));
 
 vi.mock("../../hooks/useMessageSearch", () => ({
-    default: (items: MessageDocument[]) => ({
+    useMessageSearch: (items: MessageDocument[]) => ({
         query: "",
         setQuery: vi.fn(),
         filteredMessages: items.filter((message) => !message.deleted),
@@ -92,11 +92,11 @@ vi.mock("../../hooks/useMessageSearch", () => ({
 }));
 
 vi.mock("../../hooks/useDraft", () => ({
-    default: () => ["hello public channel", setInputTextMock],
+    useDraft: () => ["hello public channel", setInputTextMock],
 }));
 
 vi.mock("../../hooks/useFileUpload", () => ({
-    default: () => ({
+    useFileUpload: () => ({
         uploadFiles: uploadFilesMock,
         uploading: false,
         progress: {},
@@ -106,7 +106,7 @@ vi.mock("../../hooks/useFileUpload", () => ({
 }));
 
 vi.mock("../../hooks/useFileAttachments", () => ({
-    default: () => ({
+    useFileAttachments: () => ({
         pendingFiles: pendingFilesRef.current,
         clearPendingFiles: clearPendingFilesMock,
         dragOver: false,
@@ -119,11 +119,11 @@ vi.mock("../../hooks/useFileAttachments", () => ({
 }));
 
 vi.mock("../../hooks/useUsers", () => ({
-    default: () => ({ users: [] }),
+    useUsers: () => ({ users: [] }),
 }));
 
 vi.mock("../../hooks/useTypingIndicator", () => ({
-    default: () => ({
+    useTypingIndicator: () => ({
         typingUsers: [],
         sendTyping: vi.fn(),
         clearTyping: vi.fn(),
@@ -131,24 +131,24 @@ vi.mock("../../hooks/useTypingIndicator", () => ({
 }));
 
 vi.mock("../../hooks/useMarkAsRead", () => ({
-    default: () => vi.fn(),
+    useMarkAsRead: () => vi.fn(),
 }));
 
 vi.mock("../../hooks/usePinnedMessages", () => ({
-    default: () => ({ pinnedMessages: [], loading: false }),
+    usePinnedMessages: () => ({ pinnedMessages: [], loading: false }),
 }));
 
 vi.mock("./ChatHeader", () => ({
-    default: () => <div data-testid="chat-header" />,
+    ChatHeader: () => <div data-testid="chat-header" />,
 }));
 
 vi.mock("./MentionAutocomplete", () => ({
-    default: () => null,
+    MentionAutocomplete: () => null,
     MAX_SUGGESTIONS: 5,
 }));
 
 vi.mock("./ChatMessage", () => ({
-    default: ({
+    ChatMessage: ({
         message,
         onReply,
     }: {
@@ -185,6 +185,7 @@ vi.mock("firebase/firestore", () => ({
                     "owner-1": true,
                 },
             }),
+            docs: [],
         });
         return vi.fn();
     }),
@@ -193,6 +194,9 @@ vi.mock("firebase/firestore", () => ({
     updateDoc: vi.fn(),
     deleteField: vi.fn(() => "delete-field"),
     addDoc: vi.fn(),
+    query: vi.fn((...args) => ({ kind: "query", args })),
+    where: vi.fn((...args) => ({ kind: "where", args })),
+    documentId: vi.fn(() => "__name__"),
 }));
 
 vi.mock("firebase/storage", () => ({

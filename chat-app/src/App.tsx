@@ -9,13 +9,13 @@ import {
 } from "react-router-dom";
 import "./App.scss";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
-import Chat from "./components/chat/Chat";
-import Sidebar from "./components/sidebar/Sidebar";
-import Login from "./components/login/Login";
-import NotFoundPage from "./components/pages/NotFoundPage";
-import SettingsPage from "./components/pages/SettingsPage";
-import ToastContainer from "./components/toast/ToastContainer";
-import CreateChannelModal from "./components/modal/CreateChannelModal";
+import { Chat } from "./components/chat/Chat";
+import { Sidebar } from "./components/sidebar/Sidebar";
+import { Login } from "./components/login/Login";
+import { NotFoundPage } from "./components/pages/NotFoundPage";
+import { SettingsPage } from "./components/pages/SettingsPage";
+import { ToastContainer } from "./components/toast/ToastContainer";
+import { CreateChannelModal } from "./components/modal/CreateChannelModal";
 import { auth, isFirebaseConfigured, getMissingFirebaseKeys } from "./firebase";
 import { login, logout } from "./features/userSlice";
 import { setChannelInfo } from "./features/channelSlice";
@@ -24,10 +24,21 @@ import { ErrorFallBack } from "./utils/ErrorFallBack";
 import { syncUserProfile } from "./utils/syncUserProfile";
 import { addToast } from "./features/uiSlice";
 import { reportError } from "./utils/reportError";
+import type { ThemeMode } from "./Types";
 
 type MobileView = "channelList" | "chat";
 
 const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
+
+const THEME_DATA_ATTRIBUTE: Record<ThemeMode, string> = {
+    light: "notebook",
+    dark: "chalkboard",
+};
+
+const THEME_COLOR_SCHEME: Record<ThemeMode, "light" | "dark"> = {
+    light: "light",
+    dark: "dark",
+};
 
 const getInitialMobileViewport = () => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -177,7 +188,7 @@ const AuthGuard = () => {
     return <Outlet />;
 };
 
-function App() {
+export function App() {
     const user = useAppSelector((state) => state.user.user);
     const theme = useAppSelector((state) => state.ui.theme);
     const dispatch = useAppDispatch();
@@ -230,10 +241,9 @@ function App() {
     useEffect(() => {
         document.documentElement.setAttribute(
             "data-theme",
-            theme === "dark" ? "chalkboard" : "notebook"
+            THEME_DATA_ATTRIBUTE[theme],
         );
-        document.documentElement.style.colorScheme =
-            theme === "dark" ? "dark" : "light";
+        document.documentElement.style.colorScheme = THEME_COLOR_SCHEME[theme];
     }, [theme]);
 
     if (!isFirebaseConfigured()) {
@@ -266,5 +276,3 @@ function App() {
         </div>
     );
 }
-
-export default App;

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import ChatAttachmentPreview from "./ChatAttachmentPreview";
+import { ChatAttachmentPreview } from "./ChatAttachmentPreview";
 import type { FileWithPreview } from "../../hooks/useFileUpload";
 
 const makeFile = (overrides: Partial<FileWithPreview> = {}): FileWithPreview => ({

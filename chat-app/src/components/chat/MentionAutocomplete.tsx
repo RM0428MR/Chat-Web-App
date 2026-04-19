@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useCallback, memo } from "react";
+import { useEffect, useRef, memo } from "react";
 import { Avatar } from "@mui/material";
 import { UserInfo } from "../../hooks/useUsers";
 import "./MentionAutocomplete.scss";
 
-type Props = {
-    users: UserInfo[];
-    queryText: string;
+type MentionAutocompleteProps = {
+    suggestions: UserInfo[];
     visible: boolean;
     selectedIndex: number;
     onSelect: (user: UserInfo) => void;
@@ -13,15 +12,8 @@ type Props = {
 
 const MAX_SUGGESTIONS = 5;
 
-const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, onSelect }: Props) => {
+export const MentionAutocomplete = memo(({ suggestions, visible, selectedIndex, onSelect }: MentionAutocompleteProps) => {
     const listRef = useRef<HTMLUListElement>(null);
-
-    const filtered = useMemo(() => {
-        const lower = queryText.toLowerCase();
-        return users
-            .filter((u) => u.displayName.toLowerCase().includes(lower))
-            .slice(0, MAX_SUGGESTIONS);
-    }, [users, queryText]);
 
     // Scroll selected item into view
     useEffect(() => {
@@ -31,14 +23,7 @@ const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, on
         target?.scrollIntoView({ block: "nearest" });
     }, [selectedIndex, visible]);
 
-    const handleItemClick = useCallback(
-        (user: UserInfo) => {
-            onSelect(user);
-        },
-        [onSelect]
-    );
-
-    if (!visible || filtered.length === 0) return null;
+    if (!visible || suggestions.length === 0) return null;
 
     return (
         <div className="mentionAutocomplete">
@@ -48,7 +33,7 @@ const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, on
                 role="listbox"
                 aria-label="メンション候補"
             >
-                {filtered.map((user, index) => (
+                {suggestions.map((user, index) => (
                     <li
                         key={user.uid}
                         className={`mentionAutocompleteItem${index === selectedIndex ? " mentionAutocompleteItem--selected" : ""}`}
@@ -56,7 +41,7 @@ const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, on
                         aria-selected={index === selectedIndex}
                         onMouseDown={(e) => {
                             e.preventDefault(); // Prevent textarea blur
-                            handleItemClick(user);
+                            onSelect(user);
                         }}
                     >
                         <Avatar
@@ -75,4 +60,3 @@ const MentionAutocomplete = memo(({ users, queryText, visible, selectedIndex, on
 MentionAutocomplete.displayName = "MentionAutocomplete";
 
 export { MAX_SUGGESTIONS };
-export default MentionAutocomplete;

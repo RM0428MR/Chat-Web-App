@@ -13,6 +13,7 @@ import {
 import { Firestore, getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 import { FirebaseStorage, getStorage, connectStorageEmulator } from "firebase/storage";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, AppCheck } from "firebase/app-check";
+import { reportError } from "./utils/reportError";
 
 const ENV_KEYS = [
     "VITE_FIREBASE_API_KEY",
@@ -66,7 +67,9 @@ if (missingKeys.length === 0) {
         if (!shouldFallback) {
             throw err;
         }
-        console.warn("initializeAuth に失敗したため getAuth にフォールバックします:", err);
+        reportError(err, "firebase.initializeAuth", {
+            fallback: "getAuth",
+        });
         _auth = getAuth(app);
     }
     _db = getFirestore(app);

@@ -35,11 +35,11 @@ vi.mock("../../utils/reportError", () => ({
     humanizeFirebaseError: humanizeMock,
 }));
 vi.mock("./Modal", () => ({
-    default: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
+    Modal: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
         open ? <div data-testid="modal">{children}</div> : null,
 }));
 
-import ChannelSettingsModal from "./ChannelSettingsModal";
+import { ChannelSettingsModal } from "./ChannelSettingsModal";
 
 const makeChannel = (overrides: Partial<ChannelDocument> = {}): ChannelDocument =>
     ({
@@ -123,12 +123,12 @@ describe("ChannelSettingsModal", () => {
     });
 
     it("deletes the channel after confirm, clears active channel and navigates home", async () => {
-        const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
         const onClose = vi.fn();
         render(
             <ChannelSettingsModal open={true} onClose={onClose} channel={makeChannel()} />
         );
         await userEvent.click(screen.getByLabelText("チャンネルを削除"));
+        await userEvent.click(screen.getByRole("button", { name: "削除する" }));
 
         await waitFor(() => expect(deleteDocMock).toHaveBeenCalled());
         expect(
@@ -138,16 +138,16 @@ describe("ChannelSettingsModal", () => {
         ).toBe(true);
         expect(onClose).toHaveBeenCalled();
         expect(navigateMock).toHaveBeenCalledWith("/");
-        confirmSpy.mockRestore();
     });
 
     it("does nothing when the user cancels the delete confirm", async () => {
-        const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
         render(
             <ChannelSettingsModal open={true} onClose={vi.fn()} channel={makeChannel()} />
         );
         await userEvent.click(screen.getByLabelText("チャンネルを削除"));
+        // 確認モーダル内のキャンセルボタンを押す
+        const cancelButtons = screen.getAllByRole("button", { name: "キャンセル" });
+        await userEvent.click(cancelButtons[cancelButtons.length - 1]);
         expect(deleteDocMock).not.toHaveBeenCalled();
-        confirmSpy.mockRestore();
     });
 });

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import Modal from "./Modal";
+import { Modal } from "./Modal";
 
 const noop = () => {};
 

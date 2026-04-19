@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import ChatMessage from "./ChatMessage";
+import { ChatMessage } from "./ChatMessage";
 import type { MessageDocument } from "../../Types";
 
 beforeAll(() => {
@@ -30,36 +30,12 @@ beforeAll(() => {
     }
 });
 
-const mockState = {
-    channel: { channelId: "channel-1" },
-    user: {
-        user: {
-            uid: "user-1",
-            photoUrl: null,
-            email: "user@example.com",
-            displayName: "Test User",
-        },
-    },
-};
-
-vi.mock("../../app/hooks", () => ({
-    useAppSelector: (selector: (state: typeof mockState) => unknown) =>
-        selector(mockState),
-}));
-
-vi.mock("../../hooks/useReactions", () => ({
-    default: () => ({
-        reactions: [],
-        toggleReaction: vi.fn(),
-    }),
-}));
-
 vi.mock("./ReactionPicker", () => ({
-    default: () => <div data-testid="reaction-picker" />,
+    ReactionPicker: () => <div data-testid="reaction-picker" />,
 }));
 
 vi.mock("./ReactionBar", () => ({
-    default: () => <div data-testid="reaction-bar" />,
+    ReactionBar: () => <div data-testid="reaction-bar" />,
 }));
 
 vi.mock("../../firebase", () => ({
@@ -90,19 +66,36 @@ const createMessage = (overrides?: Partial<MessageDocument>): MessageDocument =>
         ...overrides,
     }) as MessageDocument;
 
+type RenderOverrides = {
+    message?: MessageDocument;
+    isOwn?: boolean;
+    onEdit?: (message: MessageDocument, newText: string) => void;
+    onDelete?: (message: MessageDocument) => void;
+    onPin?: (messageId: string, pinned: boolean) => void;
+    onReply?: (message: MessageDocument) => void;
+    onToggleReaction?: (messageId: string, emoji: string, hasReacted: boolean) => void;
+};
+
+const renderChatMessage = (opts: RenderOverrides = {}) =>
+    render(
+        <ChatMessage
+            message={opts.message ?? createMessage()}
+            isOwn={opts.isOwn ?? false}
+            currentUserId="user-1"
+            onToggleReaction={opts.onToggleReaction ?? vi.fn()}
+            onEdit={opts.onEdit ?? vi.fn()}
+            onDelete={opts.onDelete ?? vi.fn()}
+            onPin={opts.onPin ?? vi.fn()}
+            onReply={opts.onReply ?? vi.fn()}
+        />,
+    );
+
 describe("ChatMessage", () => {
     it("hides deleted messages instead of rendering a placeholder", () => {
-        const { container } = render(
-            <ChatMessage
-                message={createMessage({ deleted: true })}
-                isOwn={true}
-                onEdit={vi.fn()}
-                onDelete={vi.fn()}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
-
+        const { container } = renderChatMessage({
+            message: createMessage({ deleted: true }),
+            isOwn: true,
+        });
         expect(container).toBeEmptyDOMElement();
     });
 
@@ -118,16 +111,7 @@ describe("ChatMessage", () => {
             },
         });
 
-        render(
-            <ChatMessage
-                message={message}
-                isOwn
-                onEdit={vi.fn()}
-                onDelete={vi.fn()}
-                onPin={vi.fn()}
-                onReply={onReply}
-            />
-        );
+        renderChatMessage({ message, isOwn: true, onReply });
 
         expect(screen.getByLabelText("返信元メッセージ")).toBeInTheDocument();
         expect(screen.getByText("Hanako")).toBeInTheDocument();
@@ -141,38 +125,24 @@ describe("ChatMessage", () => {
     });
 
     it("shows a deleted placeholder when the replied-to message was removed", () => {
-        render(
-            <ChatMessage
-                message={createMessage({
-                    replyTo: {
-                        id: "message-0",
-                        text: "",
-                        authorDisplayName: "Hanako",
-                        deleted: true,
-                    },
-                })}
-                isOwn={false}
-                onEdit={vi.fn()}
-                onDelete={vi.fn()}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
+        renderChatMessage({
+            message: createMessage({
+                replyTo: {
+                    id: "message-0",
+                    text: "",
+                    authorDisplayName: "Hanako",
+                    deleted: true,
+                },
+            }),
+        });
 
         expect(screen.getByText("このメッセージは削除されました")).toBeInTheDocument();
     });
 
     it("highlights mentions without swallowing trailing punctuation", () => {
-        const { container } = render(
-            <ChatMessage
-                message={createMessage({ text: "こんにちは @hanako. よろしく" })}
-                isOwn={false}
-                onEdit={vi.fn()}
-                onDelete={vi.fn()}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
+        const { container } = renderChatMessage({
+            message: createMessage({ text: "こんにちは @hanako. よろしく" }),
+        });
 
         const mention = screen.getByText("@hanako");
         expect(mention).toHaveClass("mention");
@@ -181,31 +151,24 @@ describe("ChatMessage", () => {
     });
 
     it("renders image attachments and disables actions when the URL is not https", () => {
-        render(
-            <ChatMessage
-                message={createMessage({
-                    attachments: [
-                        {
-                            url: "https://cdn.example.com/a.png",
-                            name: "a.png",
-                            type: "image/png",
-                            size: 1024,
-                        },
-                        {
-                            url: "javascript:alert(1)",
-                            name: "b.png",
-                            type: "image/png",
-                            size: 2048,
-                        },
-                    ],
-                })}
-                isOwn={false}
-                onEdit={vi.fn()}
-                onDelete={vi.fn()}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
+        renderChatMessage({
+            message: createMessage({
+                attachments: [
+                    {
+                        url: "https://cdn.example.com/a.png",
+                        name: "a.png",
+                        type: "image/png",
+                        size: 1024,
+                    },
+                    {
+                        url: "javascript:alert(1)",
+                        name: "b.png",
+                        type: "image/png",
+                        size: 2048,
+                    },
+                ],
+            }),
+        });
 
         const safeImageButton = screen.getByRole("button", { name: "a.png を拡大表示" });
         expect(safeImageButton).not.toBeDisabled();
@@ -220,26 +183,19 @@ describe("ChatMessage", () => {
     });
 
     it("reveals spoiler image attachments only after the first click", async () => {
-        render(
-            <ChatMessage
-                message={createMessage({
-                    attachments: [
-                        {
-                            url: "https://cdn.example.com/spoiler.png",
-                            name: "spoiler.png",
-                            type: "image/png",
-                            size: 512,
-                            spoiler: true,
-                        },
-                    ],
-                })}
-                isOwn={false}
-                onEdit={vi.fn()}
-                onDelete={vi.fn()}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
+        renderChatMessage({
+            message: createMessage({
+                attachments: [
+                    {
+                        url: "https://cdn.example.com/spoiler.png",
+                        name: "spoiler.png",
+                        type: "image/png",
+                        size: 512,
+                        spoiler: true,
+                    },
+                ],
+            }),
+        });
 
         const button = screen.getByRole("button", {
             name: "spoiler.png (ネタバレ - クリックで表示)",
@@ -260,25 +216,18 @@ describe("ChatMessage", () => {
     });
 
     it("renders non-image attachments with name, size and download action", () => {
-        render(
-            <ChatMessage
-                message={createMessage({
-                    attachments: [
-                        {
-                            url: "https://cdn.example.com/doc.pdf",
-                            name: "doc.pdf",
-                            type: "application/pdf",
-                            size: 2048,
-                        },
-                    ],
-                })}
-                isOwn={false}
-                onEdit={vi.fn()}
-                onDelete={vi.fn()}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
+        renderChatMessage({
+            message: createMessage({
+                attachments: [
+                    {
+                        url: "https://cdn.example.com/doc.pdf",
+                        name: "doc.pdf",
+                        type: "application/pdf",
+                        size: 2048,
+                    },
+                ],
+            }),
+        });
 
         expect(screen.getByText("doc.pdf")).toBeInTheDocument();
         expect(
@@ -288,16 +237,7 @@ describe("ChatMessage", () => {
 
     it("requires confirmation before invoking onDelete", async () => {
         const onDelete = vi.fn();
-        render(
-            <ChatMessage
-                message={createMessage()}
-                isOwn
-                onEdit={vi.fn()}
-                onDelete={onDelete}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
+        renderChatMessage({ isOwn: true, onDelete });
 
         await userEvent.click(
             screen.getByRole("button", { name: "メッセージを削除" })
@@ -316,16 +256,7 @@ describe("ChatMessage", () => {
 
     it("dismisses the delete confirmation when cancel is clicked", async () => {
         const onDelete = vi.fn();
-        render(
-            <ChatMessage
-                message={createMessage()}
-                isOwn
-                onEdit={vi.fn()}
-                onDelete={onDelete}
-                onPin={vi.fn()}
-                onReply={vi.fn()}
-            />
-        );
+        renderChatMessage({ isOwn: true, onDelete });
 
         await userEvent.click(
             screen.getByRole("button", { name: "メッセージを削除" })

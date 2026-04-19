@@ -4,11 +4,11 @@ import "./ReactionPicker.scss";
 
 const EMOJI_SET = ["👍", "❤️", "😂", "😮", "😢", "🎉", "🔥", "👀"];
 
-type Props = {
+type ReactionPickerProps = {
     onSelect: (emoji: string) => void;
 };
 
-const ReactionPicker = memo(({ onSelect }: Props) => {
+export const ReactionPicker = memo(({ onSelect }: ReactionPickerProps) => {
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -71,5 +71,3 @@ const ReactionPicker = memo(({ onSelect }: Props) => {
 });
 
 ReactionPicker.displayName = "ReactionPicker";
-
-export default ReactionPicker;
