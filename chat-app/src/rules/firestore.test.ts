@@ -516,6 +516,59 @@ describe("messages", () => {
         );
     });
 
+    // REV-001: spoiler モードの添付は Firestore で受理される
+    it("accepts attachments with optional spoiler flag (REV-001)", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertSucceeds(
+            addDoc(collection(db, "channels/pub/messages"), {
+                text: "hi",
+                author: { uid: ALICE, displayName: "Alice", photoUrl: null },
+                mentioned: [],
+                edited: false,
+                deleted: false,
+                pinned: false,
+                pinnedAt: null,
+                attachments: [
+                    {
+                        name: "a.png",
+                        url: "https://firebasestorage.googleapis.com/a.png",
+                        type: "image/png",
+                        size: 123,
+                        spoiler: true,
+                    },
+                ],
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            }),
+        );
+    });
+
+    it("rejects attachments when spoiler is not a boolean (REV-001)", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertFails(
+            addDoc(collection(db, "channels/pub/messages"), {
+                text: "hi",
+                author: { uid: ALICE, displayName: "Alice", photoUrl: null },
+                mentioned: [],
+                edited: false,
+                deleted: false,
+                pinned: false,
+                pinnedAt: null,
+                attachments: [
+                    {
+                        name: "a.png",
+                        url: "https://firebasestorage.googleapis.com/a.png",
+                        type: "image/png",
+                        size: 123,
+                        spoiler: "yes",
+                    },
+                ],
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            }),
+        );
+    });
+
     // SEC-20: 論理削除で text / attachments を必ず空にする
     it("rejects logical delete that keeps the original text (SEC-20)", async () => {
         await testEnv.withSecurityRulesDisabled(async (ctx) => {
