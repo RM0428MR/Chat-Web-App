@@ -156,6 +156,27 @@ describe("useMentionAutocomplete", () => {
         expect(rendered.result.current.consumeMentionedUids("foo@Alice")).toEqual([]);
     });
 
+    it("keeps mentions when punctuation is attached right after the name (REV3-001)", () => {
+        const run = (finalText: string) => {
+            const { rendered, textareaRef } = makeSetup("@al");
+            const textarea = buildTextarea("@al");
+            (textareaRef as { current: HTMLTextAreaElement }).current = textarea;
+            act(() => rendered.result.current.detectMention(textarea));
+            act(() => rendered.result.current.selectMention(users[0]));
+            return rendered.result.current.consumeMentionedUids(finalText);
+        };
+
+        // Trailing ASCII punctuation should still be treated as a mention boundary.
+        expect(run("hi @Alice,")).toEqual(["u1"]);
+        expect(run("hi @Alice.")).toEqual(["u1"]);
+        expect(run("hi @Alice!")).toEqual(["u1"]);
+        // Full-width Japanese punctuation should also count as a boundary.
+        expect(run("こんにちは @Alice。")).toEqual(["u1"]);
+        expect(run("こんにちは @Alice、")).toEqual(["u1"]);
+        // But a name character continuing the identifier (e.g. `@Alicee`) must NOT match.
+        expect(run("hi @Alicee")).toEqual([]);
+    });
+
     it("returns no UIDs when every selected mention was removed (REV-004)", () => {
         const { rendered, textareaRef } = makeSetup("@al");
         const textarea = buildTextarea("@al");

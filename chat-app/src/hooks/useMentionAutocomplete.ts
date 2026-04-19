@@ -11,9 +11,14 @@ import { MAX_SUGGESTIONS } from "../components/chat/MentionAutocomplete";
 
 /**
  * `@displayName` が `finalText` の中に「メンショントークン」として残っているか。
- * 単純な substring では `@Ali` が `@Alice` の前方一致で誤検出されるため、
- * トークンの前後が空白 / 文字列端であることを要求する。
+ * 単純な substring では `@Ali` が `@Alice` の前方一致で誤検出される一方、
+ * 終端を空白限定にすると `@Alice,` や `(@Alice)`、`@Alice。` のように
+ * 句読点が直後に付いたメンションを取りこぼす (REV3-001)。
+ * MentionText の正規表現 (/[\p{L}\p{N}_]+/u) とトークン境界を揃え、
+ * 前は空白/行頭、後ろは「名前を構成する文字でないこと」を要求する。
  */
+const isNameChar = (ch: string): boolean => /[\p{L}\p{N}_]/u.test(ch);
+
 const hasMentionToken = (finalText: string, displayName: string): boolean => {
     const needle = `@${displayName}`;
     let from = 0;
@@ -24,7 +29,7 @@ const hasMentionToken = (finalText: string, displayName: string): boolean => {
         const afterIdx = idx + needle.length;
         const after = afterIdx >= finalText.length ? "" : finalText[afterIdx] ?? "";
         const beforeOk = before === "" || /\s/.test(before);
-        const afterOk = after === "" || /\s/.test(after);
+        const afterOk = after === "" || !isNameChar(after);
         if (beforeOk && afterOk) return true;
         from = afterIdx;
     }
