@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import useReactions from "./useReactions";
+import { useToggleReaction } from "./useToggleReaction";
 
 const updateDocMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const docMock = vi.hoisted(() => vi.fn((_, ...segments: string[]) => ({ path: segments.join("/") })));
@@ -30,35 +30,12 @@ vi.mock("../utils/reportError", () => ({
     reportError: vi.fn(),
 }));
 
-describe("useReactions", () => {
-    it("derives reactions grouped by emoji from the embedded map", () => {
-        const { result } = renderHook(() =>
-            useReactions("channel-1", "m1", {
-                alice: ["👍", "❤️"],
-                bob: ["👍"],
-            }),
-        );
-        const byEmoji = Object.fromEntries(
-            result.current.reactions.map((r) => [r.emoji, r.userIds]),
-        );
-        expect(byEmoji["👍"]).toEqual(["alice", "bob"]);
-        expect(byEmoji["❤️"]).toEqual(["alice"]);
-    });
-
-    it("returns an empty list when messageReactions is undefined", () => {
-        const { result } = renderHook(() =>
-            useReactions("channel-1", "m1", undefined),
-        );
-        expect(result.current.reactions).toEqual([]);
-    });
-
-    it("toggles own reaction on via arrayUnion on the message doc", async () => {
+describe("useToggleReaction", () => {
+    it("writes arrayUnion when hasReacted=false", async () => {
         updateDocMock.mockClear();
-        const { result } = renderHook(() =>
-            useReactions("channel-1", "m1", undefined),
-        );
+        const { result } = renderHook(() => useToggleReaction("channel-1"));
         await act(async () => {
-            await result.current.toggleReaction("🎉");
+            await result.current("m1", "🎉", false);
         });
         expect(updateDocMock).toHaveBeenCalledTimes(1);
         const [, payload] = updateDocMock.mock.calls[0]!;
@@ -67,13 +44,11 @@ describe("useReactions", () => {
         });
     });
 
-    it("toggles own reaction off via arrayRemove when already present", async () => {
+    it("writes arrayRemove when hasReacted=true", async () => {
         updateDocMock.mockClear();
-        const { result } = renderHook(() =>
-            useReactions("channel-1", "m1", { alice: ["🎉"] }),
-        );
+        const { result } = renderHook(() => useToggleReaction("channel-1"));
         await act(async () => {
-            await result.current.toggleReaction("🎉");
+            await result.current("m1", "🎉", true);
         });
         expect(updateDocMock).toHaveBeenCalledTimes(1);
         const [, payload] = updateDocMock.mock.calls[0]!;
@@ -84,11 +59,9 @@ describe("useReactions", () => {
 
     it("is a no-op when channelId is null", async () => {
         updateDocMock.mockClear();
-        const { result } = renderHook(() =>
-            useReactions(null, "m1", undefined),
-        );
+        const { result } = renderHook(() => useToggleReaction(null));
         await act(async () => {
-            await result.current.toggleReaction("🎉");
+            await result.current("m1", "🎉", false);
         });
         expect(updateDocMock).not.toHaveBeenCalled();
     });
