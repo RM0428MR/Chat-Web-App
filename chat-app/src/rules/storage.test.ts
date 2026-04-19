@@ -136,6 +136,79 @@ describe("channel attachments write", () => {
     });
 });
 
+describe("text-messages path", () => {
+    beforeEach(async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await uploadBytes(
+                ref(ctx.storage(), "text-messages/priv/m1_message.txt"),
+                new Uint8Array([1, 2, 3]),
+                { contentType: "text/plain" },
+            );
+        });
+    });
+
+    it("forbids non-member reads of private-channel text-messages", async () => {
+        const storage = testEnv.authenticatedContext(CAROL).storage();
+        await assertFails(
+            getBytes(ref(storage, "text-messages/priv/m1_message.txt")),
+        );
+    });
+
+    it("allows member reads of private-channel text-messages", async () => {
+        const storage = testEnv.authenticatedContext(BOB).storage();
+        await assertSucceeds(
+            getBytes(ref(storage, "text-messages/priv/m1_message.txt")),
+        );
+    });
+
+    it("allows signed-in non-member reads of public-channel text-messages", async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await uploadBytes(
+                ref(ctx.storage(), "text-messages/pub/m2_message.txt"),
+                new Uint8Array([1, 2]),
+                { contentType: "text/plain" },
+            );
+        });
+        const storage = testEnv.authenticatedContext(CAROL).storage();
+        await assertSucceeds(
+            getBytes(ref(storage, "text-messages/pub/m2_message.txt")),
+        );
+    });
+
+    it("allows members to upload a plain-text message file", async () => {
+        const storage = testEnv.authenticatedContext(ALICE).storage();
+        await assertSucceeds(
+            uploadBytes(
+                ref(storage, "text-messages/pub/123_alice_message.txt"),
+                new Uint8Array([1, 2, 3]),
+                { contentType: "text/plain;charset=utf-8" },
+            ),
+        );
+    });
+
+    it("rejects non-member uploads to text-messages", async () => {
+        const storage = testEnv.authenticatedContext(CAROL).storage();
+        await assertFails(
+            uploadBytes(
+                ref(storage, "text-messages/priv/123_carol_message.txt"),
+                new Uint8Array([1]),
+                { contentType: "text/plain" },
+            ),
+        );
+    });
+
+    it("rejects non-plaintext content types on text-messages", async () => {
+        const storage = testEnv.authenticatedContext(ALICE).storage();
+        await assertFails(
+            uploadBytes(
+                ref(storage, "text-messages/pub/123_alice_message.txt"),
+                new Uint8Array([1]),
+                { contentType: "application/pdf" },
+            ),
+        );
+    });
+});
+
 describe("user avatar", () => {
     it("allows self upload", async () => {
         const storage = testEnv.authenticatedContext(ALICE).storage();

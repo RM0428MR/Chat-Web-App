@@ -744,6 +744,309 @@ describe("metrics (SEC-3)", () => {
     });
 });
 
+describe("readState (未読管理) privacy", () => {
+    it("allows a user to write their own readState", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertSucceeds(
+            setDoc(doc(db, "readState", ALICE, "channels", "c1"), {
+                lastReadAt: serverTimestamp(),
+            }),
+        );
+    });
+
+    it("allows a user to read their own readState", async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "readState", ALICE, "channels", "c1"), {
+                lastReadAt: new Date(),
+            });
+        });
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertSucceeds(getDoc(doc(db, "readState", ALICE, "channels", "c1")));
+    });
+
+    it("forbids a user from reading another user's readState", async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "readState", ALICE, "channels", "c1"), {
+                lastReadAt: new Date(),
+            });
+        });
+        const db = testEnv.authenticatedContext(BOB).firestore();
+        await assertFails(getDoc(doc(db, "readState", ALICE, "channels", "c1")));
+    });
+
+    it("forbids a user from writing to another user's readState", async () => {
+        const db = testEnv.authenticatedContext(BOB).firestore();
+        await assertFails(
+            setDoc(doc(db, "readState", ALICE, "channels", "c1"), {
+                lastReadAt: serverTimestamp(),
+            }),
+        );
+    });
+
+    it("forbids unauthenticated reads of readState", async () => {
+        const db = testEnv.unauthenticatedContext().firestore();
+        await assertFails(getDoc(doc(db, "readState", ALICE, "channels", "c1")));
+    });
+});
+
+describe("messages replyTo structure (SEC-19)", () => {
+    beforeEach(async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "channels", "pub"), {
+                channelName: "general",
+                description: "",
+                createdBy: ALICE,
+                members: { [ALICE]: true, [BOB]: true },
+                archived: false,
+                isPublic: true,
+                isDM: false,
+                createdAt: new Date(),
+                lastMessageAt: new Date(),
+            });
+            await setDoc(doc(ctx.firestore(), "publicProfiles", ALICE), {
+                displayName: "Alice",
+                photoUrl: null,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            });
+        });
+    });
+
+    const baseMessage = () => ({
+        text: "reply",
+        author: { uid: ALICE, displayName: "Alice", photoUrl: null },
+        mentioned: [],
+        edited: false,
+        deleted: false,
+        pinned: false,
+        pinnedAt: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+    });
+
+    it("rejects replyTo containing unknown keys", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertFails(
+            addDoc(collection(db, "channels/pub/messages"), {
+                ...baseMessage(),
+                replyTo: {
+                    id: "m0",
+                    text: "prev",
+                    authorDisplayName: "Bob",
+                    deleted: false,
+                    injectedField: "pwn",
+                },
+            }),
+        );
+    });
+
+    it("rejects replyTo.text exceeding 2000 chars", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertFails(
+            addDoc(collection(db, "channels/pub/messages"), {
+                ...baseMessage(),
+                replyTo: {
+                    id: "m0",
+                    text: "x".repeat(2001),
+                    authorDisplayName: "Bob",
+                    deleted: false,
+                },
+            }),
+        );
+    });
+
+    it("rejects replyTo with wrong-typed deleted field", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertFails(
+            addDoc(collection(db, "channels/pub/messages"), {
+                ...baseMessage(),
+                replyTo: {
+                    id: "m0",
+                    text: "prev",
+                    authorDisplayName: "Bob",
+                    deleted: "no",
+                },
+            }),
+        );
+    });
+
+    it("accepts a well-formed replyTo payload", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertSucceeds(
+            addDoc(collection(db, "channels/pub/messages"), {
+                ...baseMessage(),
+                replyTo: {
+                    id: "m0",
+                    text: "prev",
+                    authorDisplayName: "Bob",
+                    deleted: false,
+                },
+            }),
+        );
+    });
+});
+
+describe("channels update — private-channel invites", () => {
+    beforeEach(async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "channels", "priv"), {
+                channelName: "private",
+                description: "",
+                createdBy: ALICE,
+                members: { [ALICE]: true, [BOB]: true },
+                archived: false,
+                isPublic: false,
+                isDM: false,
+                createdAt: new Date(),
+                lastMessageAt: new Date(),
+            });
+        });
+    });
+
+    it("allows an existing member to invite exactly one new member", async () => {
+        const db = testEnv.authenticatedContext(BOB).firestore();
+        await assertSucceeds(
+            updateDoc(doc(db, "channels", "priv"), {
+                members: { [ALICE]: true, [BOB]: true, [CAROL]: true },
+            }),
+        );
+    });
+
+    it("rejects inviting more than one new member at once", async () => {
+        const DAVE = "dave";
+        const db = testEnv.authenticatedContext(BOB).firestore();
+        await assertFails(
+            updateDoc(doc(db, "channels", "priv"), {
+                members: {
+                    [ALICE]: true,
+                    [BOB]: true,
+                    [CAROL]: true,
+                    [DAVE]: true,
+                },
+            }),
+        );
+    });
+
+    it("rejects invites from non-members", async () => {
+        const db = testEnv.authenticatedContext(CAROL).firestore();
+        await assertFails(
+            updateDoc(doc(db, "channels", "priv"), {
+                members: { [ALICE]: true, [BOB]: true, [CAROL]: true },
+            }),
+        );
+    });
+
+    it("rejects removing an existing member via the invite path", async () => {
+        const db = testEnv.authenticatedContext(BOB).firestore();
+        await assertFails(
+            updateDoc(doc(db, "channels", "priv"), {
+                members: { [BOB]: true, [CAROL]: true },
+            }),
+        );
+    });
+});
+
+describe("messages pinned state validation", () => {
+    beforeEach(async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "channels", "pub"), {
+                channelName: "general",
+                description: "",
+                createdBy: ALICE,
+                members: { [ALICE]: true, [BOB]: true },
+                archived: false,
+                isPublic: true,
+                isDM: false,
+                createdAt: new Date(),
+                lastMessageAt: new Date(),
+            });
+            await setDoc(doc(ctx.firestore(), "channels/pub/messages/m1"), {
+                text: "hi",
+                author: { uid: ALICE, displayName: "Alice", photoUrl: null },
+                mentioned: [],
+                edited: false,
+                deleted: false,
+                pinned: false,
+                pinnedAt: null,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            });
+        });
+    });
+
+    it("rejects pinned=true without a pinnedAt timestamp", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertFails(
+            updateDoc(doc(db, "channels/pub/messages/m1"), {
+                pinned: true,
+                pinnedAt: null,
+            }),
+        );
+    });
+
+    it("rejects pinned=false with a non-null pinnedAt", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertFails(
+            updateDoc(doc(db, "channels/pub/messages/m1"), {
+                pinned: false,
+                pinnedAt: serverTimestamp(),
+            }),
+        );
+    });
+
+    it("allows the message author to pin with a timestamp", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertSucceeds(
+            updateDoc(doc(db, "channels/pub/messages/m1"), {
+                pinned: true,
+                pinnedAt: serverTimestamp(),
+            }),
+        );
+    });
+
+    it("forbids pinning by a non-author who is not the channel creator", async () => {
+        const db = testEnv.authenticatedContext(BOB).firestore();
+        await assertFails(
+            updateDoc(doc(db, "channels/pub/messages/m1"), {
+                pinned: true,
+                pinnedAt: serverTimestamp(),
+            }),
+        );
+    });
+});
+
+describe("channels archived flag", () => {
+    beforeEach(async () => {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "channels", "pub"), {
+                channelName: "general",
+                description: "",
+                createdBy: ALICE,
+                members: { [ALICE]: true, [BOB]: true },
+                archived: false,
+                isPublic: true,
+                isDM: false,
+                createdAt: new Date(),
+                lastMessageAt: new Date(),
+            });
+        });
+    });
+
+    it("allows the creator to archive the channel", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertSucceeds(
+            updateDoc(doc(db, "channels", "pub"), { archived: true }),
+        );
+    });
+
+    it("forbids a non-creator member from archiving the channel", async () => {
+        const db = testEnv.authenticatedContext(BOB).firestore();
+        await assertFails(
+            updateDoc(doc(db, "channels", "pub"), { archived: true }),
+        );
+    });
+});
+
 describe("default deny", () => {
     it("denies access to an unknown collection", async () => {
         const db = testEnv.authenticatedContext(ALICE).firestore();
