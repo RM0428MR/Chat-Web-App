@@ -8,6 +8,16 @@
   color: var(--color-text-primary);
   box-shadow: var(--shadow-elevated);
 
+  &.modal--lg {
+    max-width: 800px;
+    max-height: 80vh;
+  }
+
+  &.modal--xl {
+    max-width: min(1100px, 95vw);
+    max-height: 90vh;
+  }
+
   &::backdrop {
     background-color: rgba(0, 0, 0, 0.5);
   }
@@ -115,7 +125,7 @@
       .modalSubmit {
         background-color: var(--color-accent-primary);
         border: none;
-        color: #fff;
+        color: var(--color-text-on-accent);
 
         &:hover {
           background-color: var(--color-accent-primary-hover);
@@ -165,7 +175,7 @@
 
         &:hover {
           background-color: var(--color-accent-error);
-          color: #fff;
+          color: var(--color-text-on-accent);
         }
 
         &:focus-visible {

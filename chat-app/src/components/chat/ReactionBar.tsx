@@ -1,18 +1,14 @@
 import { memo } from "react";
 import "./ReactionBar.scss";
+import type { Reaction } from "../../Types";
 
-export interface Reaction {
-    emoji: string;
-    userIds: string[];
-}
-
-type Props = {
+type ReactionBarProps = {
     reactions: Reaction[];
     currentUserId: string;
     onToggle: (emoji: string) => void;
 };
 
-const ReactionBar = memo(({ reactions, currentUserId, onToggle }: Props) => {
+export const ReactionBar = memo(({ reactions, currentUserId, onToggle }: ReactionBarProps) => {
     if (reactions.length === 0) return null;
 
     return (
@@ -38,5 +34,3 @@ const ReactionBar = memo(({ reactions, currentUserId, onToggle }: Props) => {
 });
 
 ReactionBar.displayName = "ReactionBar";
-
-export default ReactionBar;

@@ -9,6 +9,7 @@ export default defineConfig({
         environment: "jsdom",
         setupFiles: ["./src/setupTests.ts"],
         include: ["src/**/*.{test,spec}.{ts,tsx}"],
+        exclude: ["src/**/rules/**", "src/rules/**", "node_modules/**"],
         coverage: {
             provider: "v8",
             reporter: ["text", "lcov"],
@@ -18,7 +19,15 @@ export default defineConfig({
                 "src/**/*.spec.{ts,tsx}",
                 "src/vite-env.d.ts",
                 "src/setupTests.ts",
+                "src/types/**",
+                "src/rules/**",
             ],
+            thresholds: {
+                lines: 55,
+                branches: 55,
+                functions: 55,
+                statements: 55,
+            },
         },
     },
 });

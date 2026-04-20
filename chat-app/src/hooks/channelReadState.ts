@@ -1,4 +1,5 @@
 import { ChannelDocument } from "../Types";
+import { reportError } from "../utils/reportError";
 
 const READ_STATE_STORAGE_PREFIX = "chat-read-state-";
 export const READ_STATE_CHANGED_EVENT = "chat-read-state-changed";
@@ -35,7 +36,8 @@ export const loadReadState = (userId: string): ReadState => {
         }
 
         return sanitizeReadState(JSON.parse(stored));
-    } catch {
+    } catch (err) {
+        reportError(err, "channelReadState.loadReadState", { userId });
         return {};
     }
 };
@@ -45,8 +47,12 @@ export const saveReadState = (userId: string, nextState: ReadState) => {
         return;
     }
 
-    window.localStorage.setItem(getStorageKey(userId), JSON.stringify(nextState));
-    window.dispatchEvent(new Event(READ_STATE_CHANGED_EVENT));
+    try {
+        window.localStorage.setItem(getStorageKey(userId), JSON.stringify(nextState));
+        window.dispatchEvent(new Event(READ_STATE_CHANGED_EVENT));
+    } catch (err) {
+        reportError(err, "channelReadState.saveReadState", { userId });
+    }
 };
 
 const resolveReadTimestamp = (

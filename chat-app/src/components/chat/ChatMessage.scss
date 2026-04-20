@@ -685,81 +685,29 @@
   }
 }
 
-.messageLightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  background-color: rgba(0, 0, 0, 0.8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-
-  img {
-    max-width: 90vw;
-    max-height: 90vh;
-    object-fit: contain;
-    border-radius: var(--radius-sm);
-    cursor: default;
-  }
+.messageLightboxImage {
+  display: block;
+  max-width: 100%;
+  max-height: 80vh;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  outline: none;
 }
 
-.messageTextFileModal {
-  width: 80vw;
-  max-width: 800px;
-  max-height: 80vh;
-  background-color: var(--theme-floating-bg);
-  border-radius: 18px;
-  border: 1px solid var(--color-border-default);
-  box-shadow: var(--shadow-elevated);
-  display: flex;
-  flex-direction: column;
-  cursor: default;
-
-  .messageTextFileModalHeader {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--color-border-default, #333);
-    color: var(--color-text-primary, #fff);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-
-    span {
-      flex: 1;
-    }
-
-    button {
-      background: none;
-      border: none;
-      color: var(--color-text-muted, #999);
-      font-size: 1.4rem;
-      cursor: pointer;
-      padding: var(--space-1);
-      line-height: 1;
-
-      &:hover {
-        color: var(--color-text-primary, #fff);
-      }
-    }
-  }
-
-  .messageTextFileModalBody {
-    flex: 1;
-    overflow-y: auto;
-    padding: var(--space-4);
-
-    pre {
-      white-space: pre-wrap;
-      word-break: break-word;
-      margin: 0;
-      color: var(--color-text-primary, #fff);
-      font-size: var(--font-size-sm);
-      font-family: "Consolas", "Monaco", "Courier New", monospace;
-      line-height: 1.6;
-    }
-  }
+.messageTextFileModalBody {
+  max-height: 65vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-3);
+  background-color: var(--color-surface-app);
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+  line-height: 1.6;
 }
 
 .mention {

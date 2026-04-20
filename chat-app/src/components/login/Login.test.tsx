@@ -6,7 +6,7 @@ import {
     signInWithRedirect,
 } from "firebase/auth";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
-import Login from "./Login";
+import { Login } from "./Login";
 
 vi.mock("firebase/auth", () => ({
     browserPopupRedirectResolver: {},

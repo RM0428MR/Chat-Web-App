@@ -1,18 +1,40 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import AddReactionIcon from "@mui/icons-material/AddReaction";
 import "./ReactionPicker.scss";
 
 const EMOJI_SET = ["👍", "❤️", "😂", "😮", "😢", "🎉", "🔥", "👀"];
 
-type Props = {
+type ReactionPickerProps = {
     onSelect: (emoji: string) => void;
 };
 
-const ReactionPicker = memo(({ onSelect }: Props) => {
+export const ReactionPicker = memo(({ onSelect }: ReactionPickerProps) => {
     const [open, setOpen] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!open) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setOpen(false);
+        };
+        const handleClickOutside = (e: MouseEvent) => {
+            const container = containerRef.current;
+            if (container && !container.contains(e.target as Node)) {
+                setOpen(false);
+            }
+        };
+
+        document.addEventListener("keydown", handleKeyDown);
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => {
+            document.removeEventListener("keydown", handleKeyDown);
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [open]);
 
     return (
-        <div className="reactionPicker">
+        <div className="reactionPicker" ref={containerRef}>
             <button
                 className="reactionPickerToggle"
                 onClick={() => setOpen((prev) => !prev)}
@@ -23,7 +45,11 @@ const ReactionPicker = memo(({ onSelect }: Props) => {
                 <AddReactionIcon fontSize="small" />
             </button>
             {open && (
-                <div className="reactionPickerPopover" role="listbox" aria-label="絵文字を選択">
+                <div
+                    className="reactionPickerPopover"
+                    role="toolbar"
+                    aria-label="絵文字を選択"
+                >
                     {EMOJI_SET.map((emoji) => (
                         <button
                             key={emoji}
@@ -32,7 +58,6 @@ const ReactionPicker = memo(({ onSelect }: Props) => {
                                 onSelect(emoji);
                                 setOpen(false);
                             }}
-                            role="option"
                             aria-label={emoji}
                             type="button"
                         >
@@ -46,5 +71,3 @@ const ReactionPicker = memo(({ onSelect }: Props) => {
 });
 
 ReactionPicker.displayName = "ReactionPicker";
-
-export default ReactionPicker;

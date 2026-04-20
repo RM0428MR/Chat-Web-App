@@ -1,63 +1,48 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import "./Sidebar.scss";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import ChatIcon from "@mui/icons-material/Chat";
-import SidebarChannel from "./SidebarChannel";
+import { SidebarChannel } from "./SidebarChannel";
 import SettingsIcon from "@mui/icons-material/Settings";
 import { useNavigate } from "react-router-dom";
 import { auth } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
-import useCollection from "../../hooks/useCollection";
-import { setChannelInfo } from "../../features/channelSlice";
-import useUnreadChannels from "../../hooks/useUnreadChannels";
-import useMarkAsRead from "../../hooks/useMarkAsRead";
-import { setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
+import { useChannels } from "../../hooks/useChannels";
+import { useUserDirectory } from "../../hooks/useUserDirectory";
+import { useUnreadChannels } from "../../hooks/useUnreadChannels";
+import { useMarkAsRead } from "../../hooks/useMarkAsRead";
+import { addToast, setCreateChannelModalOpen, toggleTheme } from "../../features/uiSlice";
+import { reportError } from "../../utils/reportError";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
-import CreateDMModal from "../modal/CreateDMModal";
-import { ChannelDocument, UserDocument } from "../../Types";
+import { CreateDMModal } from "../modal/CreateDMModal";
+import { getDirectMessageLabel } from "../../utils/dm";
+import { cx } from "../../utils/cx";
+import { COMMON_MESSAGES } from "../../constants/messages";
 
-type Props = {
+type SidebarProps = {
     isMobileViewport?: boolean;
     mobileView?: "channelList" | "chat";
     onChannelSelect?: () => void;
 };
 
-export const getDirectMessagePeerId = (
-    channel: ChannelDocument,
-    currentUserId: string | null | undefined
-) => {
-    if (!currentUserId) return null;
-    return Object.keys(channel.members).find((memberId) => memberId !== currentUserId) ?? null;
-};
+/** サイドバーのアカウント表示で UID の先頭から見せる文字数 (識別性と長さのバランス) */
+const UID_PREFIX_LENGTH = 4;
 
-export const buildDirectMessageLabel = (
-    channel: ChannelDocument,
-    currentUserId: string | null | undefined,
-    usersById: Map<string, UserDocument>
-) => {
-    const peerId = getDirectMessagePeerId(channel, currentUserId);
-    if (!peerId) return "DM";
-
-    const peer = usersById.get(peerId);
-    const displayName = peer?.displayName.trim() || peerId.slice(0, 8);
-    return displayName;
-};
-
-const Sidebar = ({
+export const Sidebar = ({
     isMobileViewport = false,
     mobileView = "channelList",
     onChannelSelect,
-}: Props) => {
+}: SidebarProps) => {
     const user = useAppSelector((state) => state.user.user);
-    const currentChannel = useAppSelector((state) => state.channel);
+    const currentChannelId = useAppSelector((state) => state.channel.channelId);
     const theme = useAppSelector((state) => state.ui.theme);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { documents: channels, loading, error } = useCollection("channels");
-    const { documents: users } = useCollection("users");
-    const unreadChannelIds = useUnreadChannels(channels, currentChannel.channelId);
+    const { documents: channels, loading, error } = useChannels();
+    const { documents: users } = useUserDirectory();
+    const unreadChannelIds = useUnreadChannels(channels, currentChannelId);
     const markAsRead = useMarkAsRead();
     const [dmModalOpen, setDmModalOpen] = useState(false);
     const usersById = useMemo(
@@ -68,48 +53,19 @@ const Sidebar = ({
     const publicChannels = channels.filter((ch) => !ch.isDM);
     const dmChannels = channels.filter((ch) => ch.isDM);
     const currentChannelDocument =
-        channels.find((channel) => channel.id === currentChannel.channelId) ?? null;
+        channels.find((channel) => channel.id === currentChannelId) ?? null;
 
     const handleAddChannel = () => {
         dispatch(setCreateChannelModalOpen(true));
     };
 
-    useEffect(() => {
-        if (!currentChannel.channelId) return;
-
-        const selectedChannel = channels.find(
-            (channel) => channel.id === currentChannel.channelId
-        );
-        if (!selectedChannel) return;
-
-        const nextName = selectedChannel.isDM
-            ? buildDirectMessageLabel(selectedChannel, user?.uid, usersById)
-            : selectedChannel.channelName;
-
-        if (
-            currentChannel.channelName === nextName &&
-            currentChannel.isDM === selectedChannel.isDM
-        ) {
-            return;
-        }
-
-        dispatch(
-            setChannelInfo({
-                channelId: selectedChannel.id,
-                channelName: nextName,
-                isDM: selectedChannel.isDM,
-            })
-        );
-    }, [channels, currentChannel, dispatch, user?.uid, usersById]);
-
     return (
         <>
             <nav
-                className={`sidebar${isMobileViewport ? " sidebar--mobile" : ""}${
-                    isMobileViewport && mobileView === "chat"
-                        ? " sidebar--mobile-hidden"
-                        : ""
-                }`}
+                className={cx("sidebar", {
+                    "sidebar--mobile": isMobileViewport,
+                    "sidebar--mobile-hidden": isMobileViewport && mobileView === "chat",
+                })}
                 aria-label="チャンネル一覧"
                 aria-hidden={isMobileViewport && mobileView === "chat" ? true : undefined}
             >
@@ -158,9 +114,10 @@ const Sidebar = ({
                                 <SidebarChannel
                                     channel={channel}
                                     key={channel.id}
+                                    isSelected={channel.id === currentChannelId}
                                     isUnread={unreadChannelIds.has(channel.id)}
                                     onBeforeNavigate={() => {
-                                        markAsRead(currentChannelDocument ?? currentChannel.channelId);
+                                        markAsRead(currentChannelDocument ?? currentChannelId);
                                         markAsRead(channel);
                                     }}
                                     onSelect={onChannelSelect}
@@ -171,7 +128,7 @@ const Sidebar = ({
                         <div className="sidebarChannelsHeader">
                             <div className="sidebarHeader">
                                 <ExpandMoreIcon aria-hidden="true" />
-                                <h4>ダイレクトメッセージ</h4>
+                                <h4>{COMMON_MESSAGES.DIRECT_MESSAGE_LABEL}</h4>
                             </div>
                             <button
                                 className="sidebarAddButton"
@@ -191,11 +148,12 @@ const Sidebar = ({
                                 <SidebarChannel
                                     channel={channel}
                                     key={channel.id}
+                                    isSelected={channel.id === currentChannelId}
                                     isDM
-                                    label={buildDirectMessageLabel(channel, user?.uid, usersById)}
+                                    label={getDirectMessageLabel(channel, user?.uid, usersById)}
                                     isUnread={unreadChannelIds.has(channel.id)}
                                     onBeforeNavigate={() => {
-                                        markAsRead(currentChannelDocument ?? currentChannel.channelId);
+                                        markAsRead(currentChannelDocument ?? currentChannelId);
                                         markAsRead(channel);
                                     }}
                                     onSelect={onChannelSelect}
@@ -208,18 +166,39 @@ const Sidebar = ({
                         <div className="sidebarAccount">
                             <button
                                 className="sidebarAvatarButton"
-                                onClick={() => auth.signOut()}
+                                onClick={async () => {
+                                    try {
+                                        await auth.signOut();
+                                    } catch (err) {
+                                        reportError(err, "Sidebar.signOut");
+                                        dispatch(
+                                            addToast({
+                                                kind: "error",
+                                                message: COMMON_MESSAGES.LOGOUT_FAILED,
+                                            })
+                                        );
+                                    }
+                                }}
                                 aria-label="ログアウト"
                                 type="button"
                             >
-                                <img
-                                    src={user?.photo ?? undefined}
-                                    alt={user?.displayName ?? "ユーザーアバター"}
-                                />
+                                {user?.photoUrl ? (
+                                    <img
+                                        src={user.photoUrl ?? undefined}
+                                        alt={user.displayName ?? "ユーザーアバター"}
+                                    />
+                                ) : (
+                                    <span
+                                        className="sidebarAvatarFallback"
+                                        aria-hidden="true"
+                                    >
+                                        {(user?.displayName ?? "?").charAt(0)}
+                                    </span>
+                                )}
                             </button>
                             <div className="accountName">
                                 <h4>{user?.displayName}</h4>
-                                <span>{user ? `#${user.uid.substring(0, 4)}` : ""}</span>
+                                <span>{user ? `#${user.uid.substring(0, UID_PREFIX_LENGTH)}` : ""}</span>
                             </div>
                         </div>
                         <div className="sidebarVoice">
@@ -251,5 +230,3 @@ const Sidebar = ({
         </>
     );
 };
-
-export default Sidebar;

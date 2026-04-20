@@ -1,17 +1,32 @@
+import { useEffect, useRef } from "react";
 import "./PinnedMessages.scss";
 import { Avatar } from "@mui/material";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import CloseIcon from "@mui/icons-material/Close";
-import usePinnedMessages from "../../hooks/usePinnedMessages";
+import type { MessageDocument } from "../../Types";
 
-type Props = {
+type PinnedMessagesProps = {
+    pinnedMessages: MessageDocument[];
+    loading: boolean;
     onUnpin: (messageId: string) => void;
     onClose: () => void;
     onNavigate: (messageId: string) => void;
 };
 
-const PinnedMessages = ({ onUnpin, onClose, onNavigate }: Props) => {
-    const { pinnedMessages, loading } = usePinnedMessages();
+const sliceGraphemes = (text: string, length: number) =>
+    Array.from(text).slice(0, length).join("");
+
+export const PinnedMessages = ({ pinnedMessages, loading, onUnpin, onClose, onNavigate }: PinnedMessagesProps) => {
+    const rafRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (rafRef.current !== null) {
+                cancelAnimationFrame(rafRef.current);
+                rafRef.current = null;
+            }
+        };
+    }, []);
 
     return (
         <aside className="pinnedMessages" aria-label="ピン留めメッセージ">
@@ -45,12 +60,16 @@ const PinnedMessages = ({ onUnpin, onClose, onNavigate }: Props) => {
                             className="pinnedMessageNavigate"
                             onClick={() => {
                                 onClose();
-                                requestAnimationFrame(() => {
+                                if (rafRef.current !== null) {
+                                    cancelAnimationFrame(rafRef.current);
+                                }
+                                rafRef.current = requestAnimationFrame(() => {
+                                    rafRef.current = null;
                                     onNavigate(msg.id);
                                 });
                             }}
                             type="button"
-                            aria-label={`メッセージに移動: ${msg.text.slice(0, 50)}`}
+                            aria-label={`メッセージに移動: ${sliceGraphemes(msg.text, 50)}`}
                         >
                             <Avatar
                                 src={msg.author.photoUrl ?? undefined}
@@ -78,5 +97,3 @@ const PinnedMessages = ({ onUnpin, onClose, onNavigate }: Props) => {
         </aside>
     );
 };
-
-export default PinnedMessages;

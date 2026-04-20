@@ -4,41 +4,57 @@ import { Avatar } from "@mui/material";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import CloseIcon from "@mui/icons-material/Close";
 import { doc, setDoc } from "firebase/firestore";
-import useChannelMembers, { ChannelMember } from "../../hooks/useChannelMembers";
-import useUsers from "../../hooks/useUsers";
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import type { ChannelMember } from "../../hooks/useChannelMembers";
+import type { UserInfo } from "../../hooks/useUsers";
+import { useAppDispatch } from "../../app/hooks";
 import { db } from "../../firebase";
 import { addToast } from "../../features/uiSlice";
+import { humanizeFirebaseError, reportError } from "../../utils/reportError";
+import { FIRESTORE_PATHS } from "../../constants/firestorePaths";
 
-type Props = {
+type MemberListProps = {
     channelId: string | null;
     memberMap: Record<string, boolean> | undefined;
     isPublic: boolean;
+    currentUserId: string;
+    members: ChannelMember[];
+    membersLoading: boolean;
+    membersError: string | null;
+    users: UserInfo[];
+    usersLoading: boolean;
     onClose: () => void;
 };
 
-const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
+export const MemberList = ({
+    channelId,
+    memberMap,
+    isPublic,
+    currentUserId,
+    members,
+    membersLoading,
+    membersError,
+    users,
+    usersLoading,
+    onClose,
+}: MemberListProps) => {
     const dispatch = useAppDispatch();
-    const currentUser = useAppSelector((state) => state.user.user);
-    const { members, loading } = useChannelMembers(channelId, memberMap);
-    const { users, loading: usersLoading } = useUsers();
     const [selectedUid, setSelectedUid] = useState("");
     const [inviting, setInviting] = useState(false);
     const [inviteError, setInviteError] = useState<string | null>(null);
 
     const canInvite = Boolean(
         channelId &&
-            currentUser &&
+            currentUserId &&
             !isPublic &&
-            memberMap?.[currentUser.uid] === true
+            memberMap?.[currentUserId] === true
     );
     const availableUsers = useMemo(
         () =>
             users.filter((user) => {
-                if (user.uid === currentUser?.uid) return false;
+                if (user.uid === currentUserId) return false;
                 return memberMap?.[user.uid] !== true;
             }),
-        [currentUser?.uid, memberMap, users]
+        [currentUserId, memberMap, users]
     );
 
     useEffect(() => {
@@ -47,7 +63,10 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
             return;
         }
         if (!selectedUid || !availableUsers.some((user) => user.uid === selectedUid)) {
-            setSelectedUid(availableUsers[0].uid);
+            const firstUser = availableUsers[0];
+            if (firstUser) {
+                setSelectedUid(firstUser.uid);
+            }
         }
     }, [availableUsers, selectedUid]);
 
@@ -61,7 +80,7 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
 
         try {
             await setDoc(
-                doc(db, "channels", channelId),
+                doc(db, FIRESTORE_PATHS.CHANNELS, channelId),
                 {
                     members: {
                         [selectedUid]: true,
@@ -78,8 +97,9 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
                 })
             );
             setSelectedUid("");
-        } catch {
-            setInviteError("招待に失敗しました。もう一度お試しください。");
+        } catch (err) {
+            reportError(err, "MemberList.handleInvite", { channelId, selectedUid });
+            setInviteError(humanizeFirebaseError(err));
         } finally {
             setInviting(false);
         }
@@ -89,7 +109,7 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
         <aside className="memberList" aria-label="メンバー一覧">
             <div className="memberListHeader">
                 <PeopleAltIcon fontSize="small" />
-                <h4>メンバー — {loading ? "…" : members.length}</h4>
+                <h4>メンバー — {membersLoading ? "…" : members.length}</h4>
                 <button
                     className="memberListClose"
                     onClick={onClose}
@@ -101,13 +121,19 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
             </div>
 
             <div className="memberListBody">
-                {loading && (
+                {membersLoading && (
                     <p className="memberListEmpty">読み込み中...</p>
                 )}
 
-                {!loading && members.length === 0 && (
+                {!membersLoading && members.length === 0 && (
                     <p className="memberListEmpty">
                         メンバーがいません
+                    </p>
+                )}
+
+                {membersError && (
+                    <p className="memberListEmpty" role="alert">
+                        {membersError}
                     </p>
                 )}
 
@@ -166,5 +192,3 @@ const MemberList = ({ channelId, memberMap, isPublic, onClose }: Props) => {
         </aside>
     );
 };
-
-export default MemberList;

@@ -1,4 +1,4 @@
-import type { FieldValue, WithFieldValue } from "firebase/firestore";
+import { deleteField, type FieldValue, type WithFieldValue } from "firebase/firestore";
 import type { MessageDocument } from "../../Types";
 
 type MessagePayloadFields = Pick<
@@ -58,23 +58,21 @@ export const buildDeletedMessagePayload = (
     updatedAt: UpdatedAtValue
 ): MessagePayload => {
     const payload: MessagePayload = {
-        text: message.text,
+        text: "",
         author: message.author,
         mentioned: message.mentioned,
         edited: message.edited,
         deleted: true,
         pinned: message.pinned ?? false,
         pinnedAt: message.pinnedAt ?? null,
+        attachments: [],
         createdAt: message.createdAt,
         updatedAt,
     };
 
-    if (message.attachments) {
-        payload.attachments = message.attachments;
-    }
-
     if (message.textFileUrl) {
-        payload.textFileUrl = message.textFileUrl;
+        // updateDoc の partial 挙動で残存するのを防ぐため、明示的にフィールドを削除する。
+        payload.textFileUrl = deleteField();
     }
 
     return payload;

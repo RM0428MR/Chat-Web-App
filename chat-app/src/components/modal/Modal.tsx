@@ -1,29 +1,50 @@
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useId, useRef, useCallback } from "react";
 import "./Modal.scss";
 
-type Props = {
+type ModalProps = {
     open: boolean;
     title: string;
     onClose: () => void;
     children: React.ReactNode;
+    initialFocusRef?: React.RefObject<HTMLElement | null>;
+    size?: "md" | "lg" | "xl";
 };
 
-const Modal = ({ open, title, onClose, children }: Props) => {
+export const Modal = ({
+    open,
+    title,
+    onClose,
+    children,
+    initialFocusRef,
+    size = "md",
+}: ModalProps) => {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const previousFocusRef = useRef<HTMLElement | null>(null);
+    const titleId = useId();
 
     useEffect(() => {
         const dialog = dialogRef.current;
         if (!dialog) return;
 
         if (open) {
-            previousFocusRef.current = document.activeElement as HTMLElement;
-            dialog.showModal();
-        } else {
+            if (!dialog.open) {
+                previousFocusRef.current =
+                    document.activeElement instanceof HTMLElement
+                        ? document.activeElement
+                        : null;
+                dialog.showModal();
+            }
+            requestAnimationFrame(() => {
+                initialFocusRef?.current?.focus();
+            });
+            return;
+        }
+
+        if (dialog.open) {
             dialog.close();
             previousFocusRef.current?.focus();
         }
-    }, [open]);
+    }, [initialFocusRef, open]);
 
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
@@ -44,20 +65,27 @@ const Modal = ({ open, title, onClose, children }: Props) => {
         [onClose]
     );
 
-    if (!open) return null;
+    const handleCancel = useCallback(
+        (e: React.SyntheticEvent<HTMLDialogElement, Event>) => {
+            e.preventDefault();
+            onClose();
+        },
+        [onClose]
+    );
 
     return (
         <dialog
             ref={dialogRef}
-            className="modal"
+            className={size === "md" ? "modal" : `modal modal--${size}`}
             onKeyDown={handleKeyDown}
             onClick={handleBackdropClick}
+            onCancel={handleCancel}
             aria-modal="true"
-            aria-labelledby="modal-title"
+            aria-labelledby={titleId}
         >
             <div className="modalContent">
                 <div className="modalHeader">
-                    <h2 id="modal-title">{title}</h2>
+                    <h2 id={titleId}>{title}</h2>
                     <button
                         className="modalClose"
                         onClick={onClose}
@@ -72,5 +100,3 @@ const Modal = ({ open, title, onClose, children }: Props) => {
         </dialog>
     );
 };
-
-export default Modal;
