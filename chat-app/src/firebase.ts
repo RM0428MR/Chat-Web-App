@@ -122,46 +122,39 @@ export const isFirebaseConfigured = (): boolean => missingKeys.length === 0;
 export const getMissingFirebaseKeys = (): readonly string[] => missingKeys;
 
 /**
- * 未初期化の Firebase サービスにアクセスした場合に例外を投げる Proxy。
- * `as Auth` による null キャストを廃止して、`isFirebaseConfigured()` ガードを
- * 通り抜けた場合にも silent TypeError ではなく明確なエラーで失敗させる。
+ * 未初期化の Firebase サービスにアクセスした場合に明確な例外を投げる Proxy。
+ * 初期化済みの場合は実インスタンスをそのまま返す。Proxy でラップすると
+ * `firestore instanceof Firestore` など SDK 内部の型判定が通らず
+ * `collection()` / `doc()` 等が `Expected first argument to be a ...` で
+ * 失敗するため、配られるのは必ず素のインスタンスにする。
  */
-const createLazyFirebaseProxy = <T extends object>(
-    getInstance: () => T | null,
-    name: string,
-): T => {
-    return new Proxy({} as T, {
-        get(_target, prop, receiver) {
-            const instance = getInstance();
-            if (instance === null) {
-                throw new Error(
-                    `Firebase ${name} is not initialized. ` +
-                    `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
-                );
-            }
-            const value = Reflect.get(instance as object, prop, receiver);
-            return typeof value === "function" ? value.bind(instance) : value;
+const createThrowOnAccessProxy = <T extends object>(name: string): T =>
+    new Proxy({} as T, {
+        get() {
+            throw new Error(
+                `Firebase ${name} is not initialized. ` +
+                `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
+            );
         },
-        set(_target, prop, value, receiver) {
-            const instance = getInstance();
-            if (instance === null) {
-                throw new Error(
-                    `Firebase ${name} is not initialized. ` +
-                    `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
-                );
-            }
-            return Reflect.set(instance as object, prop, value, receiver);
+        set() {
+            throw new Error(
+                `Firebase ${name} is not initialized. ` +
+                `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
+            );
         },
-        has(_target, prop) {
-            const instance = getInstance();
-            return instance !== null && prop in (instance as object);
+        has() {
+            return false;
         },
     });
-};
 
-export const auth: Auth = createLazyFirebaseProxy(() => _auth, "Auth");
-export const db: Firestore = createLazyFirebaseProxy(() => _db, "Firestore");
-export const storage: FirebaseStorage = createLazyFirebaseProxy(() => _storage, "Storage");
+const requireFirebaseInstance = <T extends object>(
+    instance: T | null,
+    name: string,
+): T => instance ?? createThrowOnAccessProxy<T>(name);
+
+export const auth: Auth = requireFirebaseInstance(_auth, "Auth");
+export const db: Firestore = requireFirebaseInstance(_db, "Firestore");
+export const storage: FirebaseStorage = requireFirebaseInstance(_storage, "Storage");
 export const appCheck: AppCheck | null = _appCheck;
 
 export const provider = new GoogleAuthProvider();
