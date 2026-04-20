@@ -2,8 +2,8 @@
   {
     "origin": [
       "http://localhost:3000",
-      "https://chat-app-mr-1234.web.app",
-      "https://chat-app-mr-1234.firebaseapp.com"
+      "https://chat-app-ryo-1234.web.app",
+      "https://chat-app-ryo-1234.firebaseapp.com"
     ],
     "method": ["GET", "HEAD", "OPTIONS"],
     "responseHeader": ["Content-Type", "Content-Length"],
