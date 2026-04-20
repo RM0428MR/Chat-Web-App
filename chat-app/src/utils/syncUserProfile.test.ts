@@ -30,7 +30,7 @@ beforeEach(() => {
 
 describe("syncUserProfile", () => {
     it("creates both users/{uid} and publicProfiles/{uid} on first sync", async () => {
-        getDocMock.mockResolvedValueOnce({ exists: () => false });
+        getDocMock.mockResolvedValue({ exists: () => false });
 
         await syncUserProfile({
             uid: "u1",
@@ -46,36 +46,63 @@ describe("syncUserProfile", () => {
         expect(userPayload).toMatchObject({
             displayName: "Alice",
             photoUrl: "https://example.com/a.png",
+            createdAt: "__ts__",
+            updatedAt: "__ts__",
         });
         expect(publicPayload).toMatchObject({
             displayName: "Alice",
-            photoUrl: "https://example.com/a.png",
+            createdAt: "__ts__",
         });
         expect(updateDocMock).not.toHaveBeenCalled();
     });
 
-    it("updates users/{uid} and merges into publicProfiles/{uid} when profile exists", async () => {
-        getDocMock.mockResolvedValueOnce({ exists: () => true });
+    it("updates both docs with just mutable fields when they already exist", async () => {
+        getDocMock.mockResolvedValue({ exists: () => true });
 
         await syncUserProfile({ uid: "u2", displayName: "Bob", photoUrl: null });
 
-        expect(updateDocMock).toHaveBeenCalledTimes(1);
-        const [usersRef, userPayload] = updateDocMock.mock.calls[0];
-        expect(usersRef).toMatchObject({ _path: "users/u2" });
-        expect(userPayload).toMatchObject({
+        expect(updateDocMock).toHaveBeenCalledTimes(2);
+        const [userCall, publicCall] = updateDocMock.mock.calls;
+        expect(userCall[0]).toMatchObject({ _path: "users/u2" });
+        expect(userCall[1]).toMatchObject({
             displayName: "Bob",
             photoUrl: null,
+            updatedAt: "__ts__",
         });
+        expect(userCall[1]).not.toHaveProperty("createdAt");
+        expect(publicCall[0]).toMatchObject({ _path: "publicProfiles/u2" });
+        expect(publicCall[1]).not.toHaveProperty("createdAt");
+
+        expect(setDocMock).not.toHaveBeenCalled();
+    });
+
+    it("creates publicProfiles/{uid} with createdAt when /users already exists but /publicProfiles does not (REV-legacy)", async () => {
+        // /users は旧コード時代から存在するが /publicProfiles はまだ無い
+        // というレガシーケース。旧実装は setDoc(merge:true) で createdAt 抜きの
+        // create を送っていて rule に弾かれていた。
+        getDocMock
+            .mockResolvedValueOnce({ exists: () => true })
+            .mockResolvedValueOnce({ exists: () => false });
+
+        await syncUserProfile({ uid: "u4", displayName: "Carol", photoUrl: null });
+
+        expect(updateDocMock).toHaveBeenCalledTimes(1);
+        expect(updateDocMock.mock.calls[0][0]).toMatchObject({ _path: "users/u4" });
 
         expect(setDocMock).toHaveBeenCalledTimes(1);
         const [publicRef, publicPayload, options] = setDocMock.mock.calls[0];
-        expect(publicRef).toMatchObject({ _path: "publicProfiles/u2" });
-        expect(publicPayload).toMatchObject({ displayName: "Bob" });
-        expect(options).toEqual({ merge: true });
+        expect(publicRef).toMatchObject({ _path: "publicProfiles/u4" });
+        expect(publicPayload).toMatchObject({
+            displayName: "Carol",
+            photoUrl: null,
+            createdAt: "__ts__",
+            updatedAt: "__ts__",
+        });
+        expect(options).toBeUndefined();
     });
 
     it("falls back to a placeholder display name when blank", async () => {
-        getDocMock.mockResolvedValueOnce({ exists: () => false });
+        getDocMock.mockResolvedValue({ exists: () => false });
 
         await syncUserProfile({ uid: "u3", displayName: "   ", photoUrl: null });
 
