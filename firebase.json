@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "chat-app-mr-1234",
+    "site": "chat-app-ryo-1234",
     "public": "chat-app/build",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
