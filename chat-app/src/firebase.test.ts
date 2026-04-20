@@ -24,10 +24,10 @@ describe("firebase module exports", () => {
         expect(provider.providerId).toBe("google.com");
     });
 
-    it("exposes auth/db/storage as accessor proxies", () => {
-        // Whether or not the runtime is configured, these should be object-like
-        // proxies. Accessing a known property either succeeds (configured) or
-        // throws a clear initialization error (unconfigured).
+    it("exposes auth/db/storage as usable instances (or throw-on-access proxies when unconfigured)", () => {
+        // Configured: 実インスタンスをそのまま公開する。Proxy でラップすると
+        // SDK 内部の instanceof 判定が通らず collection()/doc() が失敗する。
+        // Unconfigured: 明確な初期化エラーを投げる Proxy を公開する。
         for (const [service, name] of [
             [auth, "Auth"],
             [db, "Firestore"],
@@ -36,7 +36,6 @@ describe("firebase module exports", () => {
             expect(service).not.toBeNull();
             if (!isFirebaseConfigured()) {
                 expect(() => {
-                    // Any property access on the proxy should trip the null check.
                     void (service as unknown as Record<string, unknown>).app;
                 }).toThrow(new RegExp(`Firebase ${name} is not initialized`));
             }
