@@ -136,12 +136,14 @@
   .sidebarChannel {
     .sidebarChannelButton {
       min-height: 52px;
-      padding: 12px 16px;
+      padding: 12px 56px 12px 16px;
       font-size: 1rem;
     }
 
     .sidebarChannelSettings {
-      display: none;
+      opacity: 1;
+      min-width: 44px;
+      min-height: 44px;
     }
   }
 }
