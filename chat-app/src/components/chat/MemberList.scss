@@ -139,12 +139,17 @@
 
 @media (max-width: 767px) {
   .memberList {
-    right: 0;
+    right: calc(-1 * (var(--space-3) + var(--safe-area-right)));
     width: min(100vw - 24px, 320px);
     max-height: min(60vh, 400px);
 
     .memberListHeader .memberListClose {
       min-width: 44px;
+      min-height: 44px;
+    }
+
+    .memberListInviteSelect,
+    .memberListInviteButton {
       min-height: 44px;
     }
   }
