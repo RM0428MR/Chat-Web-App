@@ -1,11 +1,19 @@
-import { useState, useRef, useEffect } from "react";
-import Modal from "./Modal";
+import { useState, useRef } from "react";
+import { Modal } from "./Modal";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../../firebase";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { setCreateChannelModalOpen, addToast } from "../../features/uiSlice";
+import { humanizeFirebaseError, reportError } from "../../utils/reportError";
+import { useResetOnClose } from "../../hooks/useResetOnClose";
+import { FIRESTORE_PATHS } from "../../constants/firestorePaths";
+import {
+    CHANNEL_DESCRIPTION_MAX_LENGTH,
+    CHANNEL_NAME_MAX_LENGTH,
+    validateChannelName,
+} from "../../utils/validateChannelName";
 
-const CreateChannelModal = () => {
+export const CreateChannelModal = () => {
     const dispatch = useAppDispatch();
     const open = useAppSelector((state) => state.ui.createChannelModalOpen);
     const user = useAppSelector((state) => state.user.user);
@@ -16,39 +24,32 @@ const CreateChannelModal = () => {
     const [submitting, setSubmitting] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    useEffect(() => {
-        if (open) {
-            setTimeout(() => inputRef.current?.focus(), 50);
-        }
-    }, [open]);
-
     const handleClose = () => {
         dispatch(setCreateChannelModalOpen(false));
+    };
+
+    useResetOnClose(open, () => {
         setName("");
         setDescription("");
         setIsPublic(true);
         setError(null);
-    };
+    });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const trimmed = name.trim();
-
-        if (!trimmed) {
-            setError("チャンネル名を入力してください");
+        const nameResult = validateChannelName(name);
+        if (!nameResult.ok) {
+            setError(nameResult.error);
             return;
         }
-        if (trimmed.length > 100) {
-            setError("チャンネル名は100文字以内にしてください");
-            return;
-        }
+        const trimmed = nameResult.trimmed;
         if (!user) return;
 
         setSubmitting(true);
         setError(null);
 
         try {
-            await addDoc(collection(db, "channels"), {
+            await addDoc(collection(db, FIRESTORE_PATHS.CHANNELS), {
                 channelName: trimmed,
                 description: description.trim(),
                 createdBy: user.uid,
@@ -61,17 +62,23 @@ const CreateChannelModal = () => {
             });
             dispatch(addToast({ kind: "success", message: `#${trimmed} を作成しました` }));
             handleClose();
-        } catch {
-            setError("チャンネルの作成に失敗しました。もう一度お試しください。");
+        } catch (err) {
+            reportError(err, "CreateChannelModal.addDoc", { channelName: trimmed });
+            setError(humanizeFirebaseError(err));
         } finally {
             setSubmitting(false);
         }
     };
 
     return (
-        <Modal open={open} title="チャンネルを作成" onClose={handleClose}>
+        <Modal
+            open={open}
+            title="チャンネルを作成"
+            onClose={handleClose}
+            initialFocusRef={inputRef}
+        >
             <form onSubmit={handleSubmit}>
-                <div style={{ marginBottom: "var(--space-3)" }}>
+                <div className="u-mb-3">
                     <label htmlFor="channel-name">チャンネル名</label>
                     <input
                         ref={inputRef}
@@ -80,12 +87,12 @@ const CreateChannelModal = () => {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="例: 雑談"
-                        maxLength={100}
+                        maxLength={CHANNEL_NAME_MAX_LENGTH}
                         autoComplete="off"
                     />
                 </div>
 
-                <div style={{ marginBottom: "var(--space-3)" }}>
+                <div className="u-mb-3">
                     <label htmlFor="channel-description">説明（任意）</label>
                     <input
                         id="channel-description"
@@ -93,12 +100,12 @@ const CreateChannelModal = () => {
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder="このチャンネルの説明"
-                        maxLength={500}
+                        maxLength={CHANNEL_DESCRIPTION_MAX_LENGTH}
                     />
                 </div>
 
-                <div style={{ marginBottom: "var(--space-3)" }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", cursor: "pointer" }}>
+                <div className="u-mb-3">
+                    <label className="u-form-row">
                         <input
                             type="checkbox"
                             checked={isPublic}
@@ -130,5 +137,3 @@ const CreateChannelModal = () => {
         </Modal>
     );
 };
-
-export default CreateChannelModal;

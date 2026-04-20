@@ -1,21 +1,19 @@
 import { useEffect } from "react";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
 import { removeToast } from "../../features/uiSlice";
+import { TOAST_AUTO_DISMISS_MS } from "../../constants/ui";
 import "./ToastContainer.scss";
 
-const ToastContainer = () => {
+export const ToastContainer = () => {
     const toasts = useAppSelector((state) => state.ui.toasts);
     const dispatch = useAppDispatch();
 
     useEffect(() => {
         if (toasts.length === 0) return;
-
-        const latest = toasts[toasts.length - 1];
-        const timer = setTimeout(() => {
-            dispatch(removeToast(latest.id));
-        }, 5000);
-
-        return () => clearTimeout(timer);
+        const timers = toasts.map((toast) =>
+            setTimeout(() => dispatch(removeToast(toast.id)), TOAST_AUTO_DISMISS_MS)
+        );
+        return () => timers.forEach(clearTimeout);
     }, [toasts, dispatch]);
 
     if (toasts.length === 0) return null;
@@ -38,5 +36,3 @@ const ToastContainer = () => {
         </div>
     );
 };
-
-export default ToastContainer;

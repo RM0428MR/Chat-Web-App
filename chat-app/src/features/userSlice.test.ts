@@ -1,12 +1,17 @@
 import { describe, it, expect } from "vitest";
-import reducer, { login, logout } from "./userSlice";
+import {
+    userReducer as reducer,
+    login,
+    logout,
+    selectAuthUser,
+    selectIsAuthenticated,
+} from "./userSlice";
 
 describe("userSlice", () => {
     it("stores the authenticated user", () => {
         const user = {
             uid: "user-1",
-            photo: "https://example.com/photo.png",
-            email: "user@example.com",
+            photoUrl: "https://example.com/photo.png",
             displayName: "Test User",
         };
 
@@ -19,8 +24,7 @@ describe("userSlice", () => {
         const currentState = {
             user: {
                 uid: "user-1",
-                photo: null,
-                email: "user@example.com",
+                photoUrl: null,
                 displayName: "Test User",
             },
         };
@@ -28,5 +32,19 @@ describe("userSlice", () => {
         const nextState = reducer(currentState, logout());
 
         expect(nextState.user).toBeNull();
+    });
+
+    it("exposes selectors for the current user", () => {
+        const state = {
+            user: {
+                user: { uid: "u", photoUrl: null, displayName: "n" },
+            },
+        } as Parameters<typeof selectAuthUser>[0];
+
+        expect(selectAuthUser(state)?.uid).toBe("u");
+        expect(selectIsAuthenticated(state)).toBe(true);
+        expect(selectIsAuthenticated({ user: { user: null } } as typeof state)).toBe(
+            false,
+        );
     });
 });

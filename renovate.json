@@ -13,7 +13,7 @@
       "automerge": false
     },
     {
-      "matchPackagePatterns": ["^@types/"],
+      "matchPackageNames": ["/^@types//"],
       "automerge": true
     }
   ]

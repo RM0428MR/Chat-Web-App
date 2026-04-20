@@ -1,14 +1,16 @@
 import { useState } from "react";
 import SettingsIcon from "@mui/icons-material/Settings";
 import "./SidebarChannel.scss";
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { useAppDispatch } from "../../app/hooks";
 import { setChannelInfo } from "../../features/channelSlice";
 import { ChannelDocument } from "../../Types";
 import { useNavigate } from "react-router-dom";
-import ChannelSettingsModal from "../modal/ChannelSettingsModal";
+import { ChannelSettingsModal } from "../modal/ChannelSettingsModal";
+import { cx } from "../../utils/cx";
 
-type Props = {
+type SidebarChannelProps = {
     channel: ChannelDocument;
+    isSelected: boolean;
     isDM?: boolean;
     label?: string;
     isUnread?: boolean;
@@ -16,30 +18,23 @@ type Props = {
     onSelect?: () => void;
 };
 
-const SidebarChannel = ({
+export const SidebarChannel = ({
     channel,
+    isSelected,
     isDM = false,
     label,
     isUnread = false,
     onBeforeNavigate,
     onSelect,
-}: Props) => {
+}: SidebarChannelProps) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const currentChannelId = useAppSelector((state) => state.channel.channelId);
-    const isActive = currentChannelId === channel.id;
     const [settingsOpen, setSettingsOpen] = useState(false);
     const displayName = isDM ? (label?.trim() || channel.channelName) : channel.channelName;
 
     const handleClick = () => {
         onBeforeNavigate?.();
-        dispatch(
-            setChannelInfo({
-                channelId: channel.id,
-                channelName: displayName,
-                isDM,
-            })
-        );
+        dispatch(setChannelInfo({ channelId: channel.id }));
         onSelect?.();
         navigate(`/channels/${channel.id}`);
     };
@@ -47,16 +42,19 @@ const SidebarChannel = ({
     return (
         <li className="sidebarChannel">
             <button
-                className={`sidebarChannelButton ${isActive ? "sidebarChannelButton--active" : ""} ${isUnread ? "sidebarChannelButton--unread" : ""}`}
+                className={cx("sidebarChannelButton", {
+                    "sidebarChannelButton--active": isSelected,
+                    "sidebarChannelButton--unread": isUnread,
+                })}
                 onClick={handleClick}
-                aria-current={isActive ? "page" : undefined}
+                aria-current={isSelected ? "page" : undefined}
                 type="button"
             >
                 <span className="sidebarChannelHash" aria-hidden="true">
                     {isDM ? "@" : "#"}
                 </span>
                 <span className="sidebarChannelLabel">{displayName}</span>
-                {isUnread && !isActive && (
+                {isUnread && !isSelected && (
                     <>
                         <span className="sidebarChannelUnreadDot" aria-hidden="true" />
                         <span className="srOnly">未読</span>
@@ -83,5 +81,3 @@ const SidebarChannel = ({
         </li>
     );
 };
-
-export default SidebarChannel;

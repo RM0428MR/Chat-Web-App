@@ -2,36 +2,31 @@ import { useState, useCallback } from "react";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../firebase";
 import { Attachment } from "../Types";
+import { reportError } from "../utils/reportError";
+import {
+    ALLOWED_ATTACHMENT_MIME_TYPES,
+    MAX_ATTACHMENT_FILES,
+    MAX_ATTACHMENT_SIZE,
+} from "../constants/upload";
+import { storagePaths } from "../constants/storagePaths";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const MAX_FILES = 5;
+const MAX_ATTACHMENT_SIZE_MB = Math.round(MAX_ATTACHMENT_SIZE / (1024 * 1024));
 
-const ALLOWED_TYPES: Record<string, string[]> = {
-    "image/jpeg": [".jpg", ".jpeg"],
-    "image/png": [".png"],
-    "image/gif": [".gif"],
-    "image/webp": [".webp"],
-    "application/pdf": [".pdf"],
-    "text/plain": [".txt"],
-};
-
-const ALLOWED_MIME_TYPES = new Set(Object.keys(ALLOWED_TYPES));
-
-export interface FileWithPreview {
+export type FileWithPreview = {
     file: File;
     previewUrl: string | null; // data URL for images
     id: string; // unique identifier for removal
-}
+};
 
-interface UseFileUploadReturn {
+type UseFileUploadReturn = {
     uploadFiles: (channelId: string, files: FileWithPreview[]) => Promise<Attachment[]>;
     uploading: boolean;
     progress: number;
     error: string | null;
     validateFiles: (files: FileList | File[]) => { valid: FileWithPreview[]; errors: string[] };
-}
+};
 
-const useFileUpload = (): UseFileUploadReturn => {
+export const useFileUpload = (): UseFileUploadReturn => {
     const [uploading, setUploading] = useState(false);
     const [progress, setProgress] = useState(0);
     const [error, setError] = useState<string | null>(null);
@@ -42,22 +37,24 @@ const useFileUpload = (): UseFileUploadReturn => {
             const errors: string[] = [];
             const valid: FileWithPreview[] = [];
 
-            if (fileArray.length > MAX_FILES) {
-                errors.push(`一度に添付できるファイルは最大${MAX_FILES}件です。`);
+            if (fileArray.length > MAX_ATTACHMENT_FILES) {
+                errors.push(
+                    `一度に添付できるファイルは最大${MAX_ATTACHMENT_FILES}件です。`,
+                );
                 return { valid: [], errors };
             }
 
             for (const file of fileArray) {
-                if (!ALLOWED_MIME_TYPES.has(file.type)) {
+                if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(file.type)) {
                     errors.push(
                         `「${file.name}」は許可されていないファイル形式です。画像(JPG, PNG, GIF, WebP)、PDF、テキストファイルのみ添付できます。`
                     );
                     continue;
                 }
 
-                if (file.size > MAX_FILE_SIZE) {
+                if (file.size > MAX_ATTACHMENT_SIZE) {
                     errors.push(
-                        `「${file.name}」のサイズが上限(10MB)を超えています。`
+                        `「${file.name}」のサイズが上限(${MAX_ATTACHMENT_SIZE_MB}MB)を超えています。`
                     );
                     continue;
                 }
@@ -90,7 +87,10 @@ const useFileUpload = (): UseFileUploadReturn => {
             try {
                 for (const { file } of files) {
                     const timestamp = Date.now();
-                    const storagePath = `channels/${channelId}/attachments/${timestamp}_${file.name}`;
+                    const storagePath = storagePaths.channelAttachment(
+                        channelId,
+                        `${timestamp}_${file.name}`,
+                    );
                     const storageRef = ref(storage, storagePath);
 
                     const uploadedAttachment = await new Promise<Attachment>(
@@ -129,7 +129,10 @@ const useFileUpload = (): UseFileUploadReturn => {
                 setProgress(100);
                 return attachments;
             } catch (err) {
-                console.error("ファイルアップロードに失敗:", err);
+                reportError(err, "useFileUpload.uploadFiles", {
+                    channelId,
+                    fileCount: files.length,
+                });
                 setError("ファイルのアップロードに失敗しました。");
                 throw err;
             } finally {
@@ -141,5 +144,3 @@ const useFileUpload = (): UseFileUploadReturn => {
 
     return { uploadFiles, uploading, progress, error, validateFiles };
 };
-
-export default useFileUpload;

@@ -16,6 +16,13 @@ node_modules/
 build/
 dist/
 
+# Test / tooling caches
+coverage/
+.vite/
+*.tsbuildinfo
+.eslintcache
+.turbo/
+
 # Firebase
 .firebase/
 firebase-debug.log

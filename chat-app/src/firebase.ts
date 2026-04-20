@@ -13,6 +13,7 @@ import {
 import { Firestore, getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 import { FirebaseStorage, getStorage, connectStorageEmulator } from "firebase/storage";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, AppCheck } from "firebase/app-check";
+import { reportError } from "./utils/reportError";
 
 const ENV_KEYS = [
     "VITE_FIREBASE_API_KEY",
@@ -47,8 +48,6 @@ if (missingKeys.length === 0) {
     // モバイル (iOS Safari / Chrome / Firefox) では sessionStorage が
     // ITP / ストレージ分割の影響で redirect の往復中に失われやすい。
     // indexedDB を最優先にし、利用不可な環境でも段階的にフォールバックする。
-    // popupRedirectResolver を明示して、signInWithPopup / signInWithRedirect /
-    // getRedirectResult 全てで同じ resolver を使わせる。
     try {
         _auth = initializeAuth(app, {
             persistence: [
@@ -59,9 +58,18 @@ if (missingKeys.length === 0) {
             popupRedirectResolver: browserPopupRedirectResolver,
         });
     } catch (err) {
-        // jsdom のようにストレージクラスを解決できない環境、あるいは既に
-        // getAuth 経由で初期化済みの場合は既存の Auth インスタンスを再利用する。
-        console.warn("initializeAuth に失敗したため getAuth にフォールバックします:", err);
+        // jsdom など Storage クラスを解決できない環境、あるいは既に getAuth
+        // 経由で初期化済みのケースのみ fallback する。それ以外は握りつぶさない。
+        const shouldFallback =
+            typeof indexedDB === "undefined" ||
+            (err instanceof Error &&
+                /already|initialized|storage/i.test(err.message));
+        if (!shouldFallback) {
+            throw err;
+        }
+        reportError(err, "firebase.initializeAuth", {
+            fallback: "getAuth",
+        });
         _auth = getAuth(app);
     }
     _db = getFirestore(app);
@@ -70,24 +78,39 @@ if (missingKeys.length === 0) {
     // Emulator 接続（VITE_USE_EMULATORS=true の場合のみ）
     if (import.meta.env.VITE_USE_EMULATORS === "true") {
         connectAuthEmulator(_auth, "http://localhost:9099", { disableWarnings: true });
-        connectFirestoreEmulator(_db, "localhost", 8088);
+        connectFirestoreEmulator(_db, "localhost", 8080);
         connectStorageEmulator(_storage, "localhost", 9199);
         console.info("🔧 Firebase Emulators に接続しました");
     }
 
     // App Check — reCAPTCHA Enterprise
     const recaptchaKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_KEY;
+    const appCheckDebug = import.meta.env.VITE_APPCHECK_DEBUG === "true";
     if (recaptchaKey) {
         _appCheck = initializeAppCheck(app, {
             provider: new ReCaptchaEnterpriseProvider(recaptchaKey),
             isTokenAutoRefreshEnabled: true,
         });
-    } else if (import.meta.env.MODE === "development") {
-        // ローカル開発時はデバッグトークンを使用
-        // @ts-expect-error — App Check debug token for local development
-        // eslint-disable-next-line no-restricted-globals
-        self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    } else if (import.meta.env.DEV === true && appCheckDebug) {
+        // 明示的な opt-in (VITE_APPCHECK_DEBUG=true) かつ dev ビルドのみ。
+        // 本番ビルドでは絶対に有効化しない。
+        if (typeof window !== "undefined") {
+            window.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+            console.info(
+                "⚠️ App Check デバッグトークンを有効化しました (VITE_APPCHECK_DEBUG=true)。" +
+                " 本番ビルドでは使用しないでください。"
+            );
+        }
+    } else if (!recaptchaKey && import.meta.env.PROD === true) {
+        console.error(
+            "VITE_RECAPTCHA_ENTERPRISE_KEY が未設定です。本番ビルドでは App Check を必ず有効化してください。"
+        );
     }
+} else if (import.meta.env.PROD === true) {
+    // 本番ビルドで env が欠落しているのは事故なので明示エラー。
+    console.error(
+        `Firebase の初期化に失敗しました (production build)。不足している環境変数: ${missingKeys.join(", ")}`
+    );
 } else {
     console.error(
         `Firebase の初期化をスキップしました。不足している環境変数: ${missingKeys.join(", ")}\n` +
@@ -98,10 +121,41 @@ if (missingKeys.length === 0) {
 export const isFirebaseConfigured = (): boolean => missingKeys.length === 0;
 export const getMissingFirebaseKeys = (): readonly string[] => missingKeys;
 
-export const auth = _auth as Auth;
-export const db = _db as Firestore;
-export const storage = _storage as FirebaseStorage;
-export const appCheck = _appCheck;
+/**
+ * 未初期化の Firebase サービスにアクセスした場合に明確な例外を投げる Proxy。
+ * 初期化済みの場合は実インスタンスをそのまま返す。Proxy でラップすると
+ * `firestore instanceof Firestore` など SDK 内部の型判定が通らず
+ * `collection()` / `doc()` 等が `Expected first argument to be a ...` で
+ * 失敗するため、配られるのは必ず素のインスタンスにする。
+ */
+const createThrowOnAccessProxy = <T extends object>(name: string): T =>
+    new Proxy({} as T, {
+        get() {
+            throw new Error(
+                `Firebase ${name} is not initialized. ` +
+                `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
+            );
+        },
+        set() {
+            throw new Error(
+                `Firebase ${name} is not initialized. ` +
+                `Missing env: ${missingKeys.join(", ") || "(unknown)"}`,
+            );
+        },
+        has() {
+            return false;
+        },
+    });
+
+const requireFirebaseInstance = <T extends object>(
+    instance: T | null,
+    name: string,
+): T => instance ?? createThrowOnAccessProxy<T>(name);
+
+export const auth: Auth = requireFirebaseInstance(_auth, "Auth");
+export const db: Firestore = requireFirebaseInstance(_db, "Firestore");
+export const storage: FirebaseStorage = requireFirebaseInstance(_storage, "Storage");
+export const appCheck: AppCheck | null = _appCheck;
 
 export const provider = new GoogleAuthProvider();
 // 既存セッションに引きずられない・state 不整合を避けるため明示で選択画面を出す

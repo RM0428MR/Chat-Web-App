@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import {
     collection,
     onSnapshot,
@@ -10,78 +10,54 @@ import {
     Timestamp,
     QueryDocumentSnapshot,
     DocumentData,
+    type Query,
+    type QueryConstraint,
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
-import { Author, MessageDocument } from "../Types";
+import { MessageDocument } from "../Types";
+import { reportError } from "../utils/reportError";
+import { type FirestorePath } from "../constants/firestorePaths";
+import { toMessageDocument } from "../utils/parseMessage";
 
-const MAX_LOADED_MESSAGES = 300;
 const PAGE_SIZE = 30;
 
 /** createdAt が null のドキュメント用フォールバック */
 const EPOCH_TIMESTAMP = new Timestamp(0, 0);
 
-interface UseSubCollectionResult {
+type UseSubCollectionResult = {
     subDocuments: MessageDocument[];
     loading: boolean;
     error: string | null;
     loadMore: () => void;
     hasMore: boolean;
     loadingMore: boolean;
-}
-
-/** Firestore ドキュメントデータを MessageDocument に変換する */
-function toMessageDocument(
-    docId: string,
-    data: DocumentData
-): MessageDocument {
-    // 旧フォーマット(user)から新フォーマット(author)への互換変換
-    let author: Author;
-    if (data.author) {
-        author = data.author;
-    } else if (data.user) {
-        author = {
-            uid: data.user.uid ?? "",
-            displayName: data.user.displayName ?? "不明なユーザー",
-            photoUrl: data.user.photoUrl ?? data.user.photo ?? null,
-        };
-    } else {
-        author = { uid: "", displayName: "不明なユーザー", photoUrl: null };
-    }
-
-    return {
-        id: docId,
-        text: data.text ?? data.message ?? "",
-        textFileUrl: data.textFileUrl,
-        author,
-        replyTo: data.replyTo?.id
-            ? {
-                  id: data.replyTo.id,
-                  text: data.replyTo.text ?? "",
-                  authorDisplayName:
-                      data.replyTo.authorDisplayName ?? "不明なユーザー",
-                  deleted: data.replyTo.deleted ?? false,
-              }
-            : undefined,
-        mentioned: data.mentioned ?? [],
-        edited: data.edited ?? false,
-        deleted: data.deleted ?? false,
-        pinned: data.pinned ?? false,
-        pinnedAt: data.pinnedAt ?? null,
-        attachments: data.attachments,
-        createdAt: data.createdAt ?? data.timestamp ?? null,
-        updatedAt: data.updatedAt ?? null,
-    };
-}
+};
 
 /** createdAt を取得。null の場合は EPOCH_TIMESTAMP を返す */
 function getCreatedAt(doc: MessageDocument): Timestamp {
     return doc.createdAt ?? EPOCH_TIMESTAMP;
 }
 
-const useSubCollection = (
-    collectionName: string,
-    subCollectionName: string
+/** PAGE_SIZE 件ずつ createdAt 降順でページングするクエリを構築する */
+function buildMessagesQuery(
+    collectionName: FirestorePath,
+    channelId: string,
+    subCollectionName: FirestorePath,
+    cursor: QueryDocumentSnapshot<DocumentData> | null = null
+): Query<DocumentData> {
+    const collectionRef = collection(db, collectionName, channelId, subCollectionName);
+    const constraints: QueryConstraint[] = [orderBy("createdAt", "desc")];
+    if (cursor) {
+        constraints.push(startAfter(cursor));
+    }
+    constraints.push(limit(PAGE_SIZE));
+    return query(collectionRef, ...constraints);
+}
+
+export const useSubCollection = (
+    collectionName: FirestorePath,
+    subCollectionName: FirestorePath,
 ): UseSubCollectionResult => {
     const channelId = useAppSelector((state) => state.channel.channelId);
     const [latestMessages, setLatestMessages] = useState<MessageDocument[]>([]);
@@ -96,7 +72,7 @@ const useSubCollection = (
     /** リアルタイムリスナーで取得した生の QueryDocumentSnapshot を保持 */
     const latestRawSnapshotsRef = useRef<QueryDocumentSnapshot<DocumentData>[]>([]);
 
-    // チャンネル変更時にリセット
+    // リアルタイムリスナー: 最新 PAGE_SIZE 件を監視
     useEffect(() => {
         setLatestMessages([]);
         setOlderMessages([]);
@@ -104,29 +80,18 @@ const useSubCollection = (
         setError(null);
         oldestSnapshotRef.current = null;
         latestRawSnapshotsRef.current = [];
-    }, [channelId]);
 
-    // リアルタイムリスナー: 最新 PAGE_SIZE 件を監視
-    useEffect(() => {
         if (!channelId) {
-            setLatestMessages([]);
             setLoading(false);
             return;
         }
 
         setLoading(true);
-        setError(null);
 
-        const collectionRef = collection(
-            db,
+        const latestQuery = buildMessagesQuery(
             collectionName,
             channelId,
             subCollectionName
-        );
-        const latestQuery = query(
-            collectionRef,
-            orderBy("createdAt", "desc"),
-            limit(PAGE_SIZE)
         );
 
         const unsubscribe = onSnapshot(
@@ -145,8 +110,7 @@ const useSubCollection = (
                 // 最初のロード時にカーソルを設定
                 if (!oldestSnapshotRef.current && snapshot.docs.length > 0) {
                     // desc 順なので最後のドキュメントが最も古い
-                    oldestSnapshotRef.current =
-                        snapshot.docs[snapshot.docs.length - 1];
+                    oldestSnapshotRef.current = snapshot.docs.at(-1) ?? null;
                 }
 
                 // 取得件数が PAGE_SIZE 未満ならこれ以上古いメッセージはない
@@ -157,10 +121,11 @@ const useSubCollection = (
                 setLoading(false);
             },
             (err) => {
-                console.error(
-                    `Firestore subcollection "${subCollectionName}" の取得に失敗:`,
-                    err
-                );
+                reportError(err, "useSubCollection.onSnapshot", {
+                    channelId,
+                    collectionName,
+                    subCollectionName,
+                });
                 setError(
                     "メッセージの取得に失敗しました。再読み込みしてください。"
                 );
@@ -178,17 +143,11 @@ const useSubCollection = (
 
         setLoadingMore(true);
 
-        const collectionRef = collection(
-            db,
+        const olderQuery = buildMessagesQuery(
             collectionName,
             channelId,
-            subCollectionName
-        );
-        const olderQuery = query(
-            collectionRef,
-            orderBy("createdAt", "desc"),
-            startAfter(oldestSnapshotRef.current),
-            limit(PAGE_SIZE)
+            subCollectionName,
+            oldestSnapshotRef.current
         );
 
         getDocs(olderQuery)
@@ -198,8 +157,7 @@ const useSubCollection = (
                 }
 
                 if (snapshot.docs.length > 0) {
-                    oldestSnapshotRef.current =
-                        snapshot.docs[snapshot.docs.length - 1];
+                    oldestSnapshotRef.current = snapshot.docs.at(-1) ?? null;
 
                     const newMessages: MessageDocument[] = snapshot.docs.map(
                         (doc) => toMessageDocument(doc.id, doc.data())
@@ -211,7 +169,11 @@ const useSubCollection = (
                 }
             })
             .catch((err) => {
-                console.error("古いメッセージの取得に失敗:", err);
+                reportError(err, "useSubCollection.loadMore", {
+                    channelId,
+                    collectionName,
+                    subCollectionName,
+                });
             })
             .finally(() => {
                 setLoadingMore(false);
@@ -219,7 +181,7 @@ const useSubCollection = (
     }, [channelId, collectionName, subCollectionName, loadingMore, hasMore]);
 
     // olderMessages + latestMessages を結合して重複排除・昇順ソート
-    const subDocuments = (() => {
+    const subDocuments = useMemo(() => {
         const map = new Map<string, MessageDocument>();
         for (const msg of olderMessages) {
             map.set(msg.id, msg);
@@ -232,9 +194,7 @@ const useSubCollection = (
             const bTime = getCreatedAt(b).toMillis();
             return aTime - bTime;
         });
-    })();
+    }, [olderMessages, latestMessages]);
 
     return { subDocuments, loading, error, loadMore, hasMore, loadingMore };
 };
-
-export default useSubCollection;
