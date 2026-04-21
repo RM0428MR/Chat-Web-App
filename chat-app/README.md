@@ -23,10 +23,31 @@ REACT_APP_FIREBASE_APP_ID=your-app-id
 ## Scripts
 
 ```bash
-npm run dev
-npm run build
-npm run test
+pnpm dev           # Vite dev server
+pnpm build         # 本番ビルド
+pnpm test          # Vitest (watch)
+pnpm test:run      # Vitest (1 回)
+pnpm test:rules    # Firestore/Storage Rules 統合テスト (Emulator 前提)
+pnpm test:e2e      # Playwright E2E (Auth + Firestore + Storage emulator 前提)
+pnpm test:e2e:ui   # Playwright UI モード
 ```
+
+### E2E テストをローカルで動かす
+
+1. ルート直下で E2E 用 emulator を起動する (別ターミナル):
+   ```bash
+   pnpm exec firebase emulators:start --config firebase.e2e.json --project demo-chat-app-e2e --only auth,firestore,storage
+   ```
+2. `chat-app` で E2E を実行:
+   ```bash
+   pnpm test:e2e
+   ```
+3. レポートを確認:
+   ```bash
+   pnpm test:e2e:report
+   ```
+
+CI では `firebase emulators:exec` で emulator と Playwright を一括実行するため、手動起動は不要。
 
 ## App structure
 
