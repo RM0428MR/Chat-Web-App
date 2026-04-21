@@ -77,10 +77,13 @@ if (missingKeys.length === 0) {
 
     // Emulator 接続（VITE_USE_EMULATORS=true の場合のみ）
     if (import.meta.env.VITE_USE_EMULATORS === "true") {
-        connectAuthEmulator(_auth, "http://localhost:9099", { disableWarnings: true });
-        connectFirestoreEmulator(_db, "localhost", 8080);
-        connectStorageEmulator(_storage, "localhost", 9199);
-        console.info("🔧 Firebase Emulators に接続しました");
+        const authPort = Number(import.meta.env.VITE_AUTH_EMULATOR_PORT) || 9099;
+        const firestorePort = Number(import.meta.env.VITE_FIRESTORE_EMULATOR_PORT) || 8080;
+        const storagePort = Number(import.meta.env.VITE_STORAGE_EMULATOR_PORT) || 9199;
+        connectAuthEmulator(_auth, `http://localhost:${authPort}`, { disableWarnings: true });
+        connectFirestoreEmulator(_db, "localhost", firestorePort);
+        connectStorageEmulator(_storage, "localhost", storagePort);
+        console.info("🔧 Firebase Emulators に接続しました", { authPort, firestorePort, storagePort });
     }
 
     // App Check — reCAPTCHA Enterprise

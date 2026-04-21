@@ -93,6 +93,47 @@ jobs:
         working-directory: .
         run: firebase emulators:exec --project demo-chat-app-rules-test --only firestore,storage "cd chat-app && pnpm test:rules"
 
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: chat-app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+          cache-dependency-path: chat-app/pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: npm install -g firebase-tools@13.35.1
+      - run: pnpm install --frozen-lockfile
+        working-directory: chat-app
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: chat-app
+      - name: Run Playwright E2E against emulator
+        working-directory: .
+        env:
+          CI: "true"
+        run: firebase emulators:exec --config firebase.e2e.json --project demo-chat-app-e2e --only auth,firestore,storage "cd chat-app && pnpm test:e2e"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: chat-app/playwright-report
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: chat-app/test-results
+          retention-days: 7
+
   commitlint:
     name: commitlint
     runs-on: ubuntu-latest
@@ -136,7 +177,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [lint, typecheck, test]
+    needs: [lint, typecheck, test, e2e]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
