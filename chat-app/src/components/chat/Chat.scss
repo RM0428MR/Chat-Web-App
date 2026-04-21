@@ -15,7 +15,6 @@
     overflow-x: hidden;
     scroll-behavior: smooth;
     padding: 18px 0 8px;
-    scrollbar-gutter: stable;
   }
 
   .chatEmpty,
@@ -241,6 +240,8 @@
         line-height: 1.65;
         overflow-wrap: anywhere;
         text-shadow: var(--theme-body-text-shadow);
+        -ms-overflow-style: none;
+        scrollbar-width: none;
 
         &::placeholder {
           color: var(--color-text-muted);
@@ -252,16 +253,9 @@
         }
 
         &::-webkit-scrollbar {
-          width: 6px;
-        }
-
-        &::-webkit-scrollbar-thumb {
-          background-color: var(--color-text-muted);
-          border-radius: 3px;
-        }
-
-        &::-webkit-scrollbar-track {
-          background: transparent;
+          display: none;
+          width: 0;
+          height: 0;
         }
       }
 

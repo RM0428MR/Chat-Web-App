@@ -43,6 +43,32 @@ code {
   color: var(--color-text-primary);
 }
 
+// Keep scroll interaction while hiding visible scrollbars in app panes.
+:where(
+  .chat .chatMessage,
+  .sidebar .sidebarChannels,
+  .memberList .memberListBody,
+  .pinnedMessages .pinnedMessagesList,
+  .createDmList,
+  .mentionAutocomplete .mentionAutocompleteList
+) {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+:where(
+  .chat .chatMessage,
+  .sidebar .sidebarChannels,
+  .memberList .memberListBody,
+  .pinnedMessages .pinnedMessagesList,
+  .createDmList,
+  .mentionAutocomplete .mentionAutocompleteList
+)::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 // レイアウトユーティリティ
 .u-hidden {
   display: none;
