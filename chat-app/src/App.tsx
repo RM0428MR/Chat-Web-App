@@ -181,7 +181,13 @@ const ChannelPageWrapper = () => {
 /** 認証ガード: 子ルートを Outlet 経由でレンダリングする layout route として使う。 */
 const AuthGuard = () => {
     const user = useAppSelector((state) => state.user.user);
+    const authReady = useAppSelector((state) => state.user.authReady);
 
+    // onAuthStateChanged の初回発火前に redirect するとテストが直接 /settings 等を
+    // 開いた際に /login → / へミスバウンスしてしまうため、解決を待つ。
+    if (!authReady) {
+        return null;
+    }
     if (!user) {
         return <Navigate to="/login" replace />;
     }
@@ -190,6 +196,7 @@ const AuthGuard = () => {
 
 export function App() {
     const user = useAppSelector((state) => state.user.user);
+    const authReady = useAppSelector((state) => state.user.authReady);
     const theme = useAppSelector((state) => state.ui.theme);
     const dispatch = useAppDispatch();
 
@@ -256,7 +263,13 @@ export function App() {
                 <Routes>
                     <Route
                         path="/login"
-                        element={user ? <Navigate to="/" replace /> : <Login />}
+                        element={
+                            !authReady ? null : user ? (
+                                <Navigate to="/" replace />
+                            ) : (
+                                <Login />
+                            )
+                        }
                     />
                     <Route element={<AuthGuard />}>
                         <Route

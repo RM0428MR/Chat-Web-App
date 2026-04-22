@@ -3,7 +3,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppDispatch } from "../app/hooks";
 import { addToast } from "../features/uiSlice";
-import { reportError } from "../utils/reportError";
+import { reportListenerTermination } from "../utils/reportError";
 import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
 type UseChannelMetaResult = {
@@ -61,15 +61,23 @@ export function useChannelMeta(
                 setChannelIsPublic(data?.isPublic === true);
             },
             (err) => {
-                reportError(err, "useChannelMeta.onSnapshot", { channelId });
                 setMemberMap(undefined);
                 setChannelIsPublic(false);
-                dispatch(
-                    addToast({
-                        kind: "error",
-                        message: "チャンネル情報の取得に失敗しました。",
-                    }),
+                // permission-denied はチャンネル削除/除名後の正常な終了なので
+                // toast を出さない。それ以外は取得失敗として error-level 報告＋toast を出す。
+                const expected = reportListenerTermination(
+                    err,
+                    "useChannelMeta.onSnapshot",
+                    { channelId },
                 );
+                if (!expected) {
+                    dispatch(
+                        addToast({
+                            kind: "error",
+                            message: "チャンネル情報の取得に失敗しました。",
+                        }),
+                    );
+                }
             },
         );
     }, [channelId, dispatch]);

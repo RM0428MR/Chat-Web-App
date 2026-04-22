@@ -23,6 +23,11 @@ coverage/
 .eslintcache
 .turbo/
 
+# Playwright
+/chat-app/playwright-report/
+/chat-app/test-results/
+/chat-app/e2e/.auth/*.json
+
 # Firebase
 .firebase/
 firebase-debug.log
