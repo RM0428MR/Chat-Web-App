@@ -315,6 +315,12 @@
     padding: 0 var(--content-padding-x) var(--space-3);
     overflow-x: auto;
     flex-wrap: wrap;
+    // プレビューは入力欄の上に出るが、単一ファイル時に左上固定だと
+    // 「何がどこに添付されたのか」が視覚的に分かりにくい。入力欄と同じ
+    // 中央軸に揃えて、ファイルが少ないときでも中央寄りになるようにする。
+    // flex-wrap: wrap と組み合わせると、複数ファイルで溢れた場合も自然に
+    // 中央から左右へ展開される。
+    justify-content: center;
 
     .chatFilePreviewItem {
       display: flex;
