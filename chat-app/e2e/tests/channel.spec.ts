@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { ChatPage } from "../pages/ChatPage";
 import { ChannelSettingsModal } from "../pages/ChannelSettingsModal";
 import { uniqueChannelName } from "../fixtures/factories";
+import { AUTH_STATE } from "../fixtures/users";
 
 // チャンネル CRUD: 公開/非公開作成 → リネーム → 削除。
 // 各テストで一意な名前を使い、Firestore を全 reset せずに分離を保つ。
@@ -76,5 +77,51 @@ test.describe("channel CRUD", () => {
         await settings.deleteChannel();
 
         await expect(chat.sidebar.channelButton(name)).toHaveCount(0);
+    });
+
+    // 非作成者が他者のチャンネル設定を開いたとき、編集不可である旨が UI で明示される。
+    // 保存ボタン / 削除ボタンはそもそも出さず、入力欄は disabled にする。
+    test("他ユーザー作成の公開チャンネルでは設定がリードオンリーで表示される", async ({
+        browser,
+        page,
+    }) => {
+        // --- Alice 側: 公開チャンネルを作る ---
+        const alice = new ChatPage(page);
+        await alice.goto();
+        const channel = uniqueChannelName("readonly");
+        await alice.createChannel(channel, {
+            description: "alice が作った公開チャンネル",
+            isPublic: true,
+        });
+        await expect(alice.sidebar.channelButton(channel)).toBeVisible();
+
+        // --- Bob 側: 同じチャンネルの設定を開く ---
+        const bobContext = await browser.newContext({
+            storageState: AUTH_STATE.bob,
+        });
+        try {
+            const bobPage = await bobContext.newPage();
+            const bob = new ChatPage(bobPage);
+            await bob.goto();
+
+            // 公開チャンネルは useChannels の publicQuery 経由で Bob のサイドバーにも出現する。
+            await expect(bob.sidebar.channelButton(channel)).toBeVisible({
+                timeout: 10_000,
+            });
+
+            await bob.sidebar.openChannelSettings(channel);
+            const settings = new ChannelSettingsModal(bobPage);
+            await expect(settings.readonlyNotice).toBeVisible();
+            await expect(settings.readonlyNotice).toHaveText(/編集・削除はできません/);
+            await expect(settings.nameInput).toBeDisabled();
+            await expect(settings.descriptionInput).toBeDisabled();
+            // 保存と削除ボタンは非作成者には提供しない。
+            await expect(settings.saveButton).toHaveCount(0);
+            await expect(settings.deleteButton).toHaveCount(0);
+            // 代わりに「閉じる」ボタンだけが modalActions に並ぶ。
+            await expect(settings.closeButton).toBeVisible();
+        } finally {
+            await bobContext.close();
+        }
     });
 });
