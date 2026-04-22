@@ -39,7 +39,10 @@ vi.mock("../utils/parseAuthor", () => ({
         raw ?? { uid: "unknown", displayName: "不明", photoUrl: null },
 }));
 
-vi.mock("../utils/reportError", () => ({ reportError: vi.fn() }));
+vi.mock("../utils/reportError", () => ({
+    reportError: vi.fn(),
+    reportListenerTermination: vi.fn().mockReturnValue(false),
+}));
 
 import { usePinnedMessages } from "./usePinnedMessages";
 

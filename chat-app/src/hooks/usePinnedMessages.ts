@@ -8,7 +8,7 @@ import {
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { MessageDocument } from "../Types";
-import { reportError } from "../utils/reportError";
+import { reportListenerTermination } from "../utils/reportError";
 import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 import { toMessageDocument } from "../utils/parseMessage";
 
@@ -60,7 +60,14 @@ export const usePinnedMessages = (): UsePinnedMessagesResult => {
                 setLoading(false);
             },
             (err) => {
-                reportError(err, "usePinnedMessages.onSnapshot", { channelId });
+                const expected = reportListenerTermination(
+                    err,
+                    "usePinnedMessages.onSnapshot",
+                    { channelId },
+                );
+                if (expected) {
+                    setPinnedMessages([]);
+                }
                 setLoading(false);
             }
         );

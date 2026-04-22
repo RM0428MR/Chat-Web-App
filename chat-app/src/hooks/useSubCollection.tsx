@@ -16,7 +16,10 @@ import {
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
 import { MessageDocument } from "../Types";
-import { reportError } from "../utils/reportError";
+import {
+    reportError,
+    reportListenerTermination,
+} from "../utils/reportError";
 import { type FirestorePath } from "../constants/firestorePaths";
 import { toMessageDocument } from "../utils/parseMessage";
 
@@ -121,14 +124,23 @@ export const useSubCollection = (
                 setLoading(false);
             },
             (err) => {
-                reportError(err, "useSubCollection.onSnapshot", {
-                    channelId,
-                    collectionName,
-                    subCollectionName,
-                });
-                setError(
-                    "メッセージの取得に失敗しました。再読み込みしてください。"
+                const expected = reportListenerTermination(
+                    err,
+                    "useSubCollection.onSnapshot",
+                    { channelId, collectionName, subCollectionName },
                 );
+                // permission-denied (チャンネル削除/除名後) はリストを空にして
+                // 静かに終了。それ以外はユーザー向けエラーを表示する。
+                if (expected) {
+                    setLatestMessages([]);
+                    oldestSnapshotRef.current = null;
+                    latestRawSnapshotsRef.current = [];
+                    setHasMore(false);
+                } else {
+                    setError(
+                        "メッセージの取得に失敗しました。再読み込みしてください。",
+                    );
+                }
                 setLoading(false);
             }
         );

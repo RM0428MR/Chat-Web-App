@@ -1,0 +1,56 @@
+import type { Page, Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
+
+/**
+ * チャンネル設定モーダル (リネーム / 削除) の Page Object。
+ * 削除は二段階確認 (自身のダイアログ + 入れ子のダイアログ) で処理される。
+ */
+export class ChannelSettingsModal {
+    readonly page: Page;
+    readonly dialog: Locator;
+    readonly nameInput: Locator;
+    readonly descriptionInput: Locator;
+    readonly saveButton: Locator;
+    readonly cancelButton: Locator;
+    readonly deleteButton: Locator;
+    readonly confirmDialog: Locator;
+    readonly confirmDeleteButton: Locator;
+
+    constructor(page: Page) {
+        this.page = page;
+        this.dialog = page.getByRole("dialog", { name: "チャンネル設定" });
+        this.nameInput = this.dialog.getByLabel("チャンネル名");
+        this.descriptionInput = this.dialog.getByLabel(/説明/);
+        this.saveButton = this.dialog.getByRole("button", {
+            name: /^(保存|保存中)/,
+        });
+        this.cancelButton = this.dialog.getByRole("button", {
+            name: "キャンセル",
+        });
+        this.deleteButton = this.dialog.getByRole("button", {
+            name: "チャンネルを削除",
+        });
+        this.confirmDialog = page.getByRole("dialog", {
+            name: "チャンネルの削除を確認",
+        });
+        this.confirmDeleteButton = this.confirmDialog.getByRole("button", {
+            name: /^(削除する|削除中)/,
+        });
+    }
+
+    async rename(newName: string) {
+        await expect(this.dialog).toBeVisible();
+        await this.nameInput.fill(newName);
+        await this.saveButton.click();
+        await expect(this.dialog).toBeHidden();
+    }
+
+    async deleteChannel() {
+        await expect(this.dialog).toBeVisible();
+        await this.deleteButton.click();
+        await expect(this.confirmDialog).toBeVisible();
+        await this.confirmDeleteButton.click();
+        // 親ダイアログは onClose() により閉じる。
+        await expect(this.dialog).toBeHidden();
+    }
+}

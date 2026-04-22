@@ -139,7 +139,18 @@ describe("CreateDMModal", () => {
     });
 
     it("navigates to an existing DM when one is already created", async () => {
-        getDocMock.mockResolvedValue({ exists: () => true });
+        // 既存 DM は members クエリ経由で検出される。
+        getDocsMock.mockResolvedValue({
+            docs: [
+                {
+                    id: "dm:existing",
+                    data: () => ({
+                        isDM: true,
+                        members: { "user-self": true, "user-peer": true },
+                    }),
+                },
+            ],
+        });
         const onClose = vi.fn();
 
         renderModal(onClose);
@@ -148,12 +159,11 @@ describe("CreateDMModal", () => {
         await userEvent.click(screen.getByRole("button", { name: "DM を開始" }));
 
         expect(setDocMock).not.toHaveBeenCalled();
-        expect(navigateMock).toHaveBeenCalledWith(expect.stringMatching(/^\/channels\//));
+        expect(navigateMock).toHaveBeenCalledWith("/channels/dm:existing");
         expect(onClose).toHaveBeenCalled();
     });
 
-    it("creates a new DM and navigates when neither a direct nor fallback channel exists", async () => {
-        getDocMock.mockResolvedValue({ exists: () => false });
+    it("creates a new DM and navigates when no matching channel exists", async () => {
         getDocsMock.mockResolvedValue({ docs: [] });
         setDocMock.mockResolvedValue(undefined);
         const onClose = vi.fn();
@@ -187,7 +197,8 @@ describe("CreateDMModal", () => {
     });
 
     it("surfaces humanized Firestore errors and does not close the modal", async () => {
-        getDocMock.mockRejectedValue(new Error("permission-denied"));
+        // members クエリが permission-denied で落ちるケースを想定。
+        getDocsMock.mockRejectedValue(new Error("permission-denied"));
         const onClose = vi.fn();
 
         renderModal(onClose);
@@ -198,31 +209,6 @@ describe("CreateDMModal", () => {
         expect(await screen.findByText(/permission-denied/)).toBeInTheDocument();
         expect(onClose).not.toHaveBeenCalled();
         expect(setDocMock).not.toHaveBeenCalled();
-    });
-
-    it("does not create a duplicate DM when a legacy channel is found by membership", async () => {
-        getDocMock.mockResolvedValue({ exists: () => false });
-        getDocsMock.mockResolvedValue({
-            docs: [
-                {
-                    id: "legacy-dm",
-                    data: () => ({
-                        isDM: true,
-                        members: { "user-self": true, "user-peer": true },
-                    }),
-                },
-            ],
-        });
-        const onClose = vi.fn();
-
-        renderModal(onClose);
-
-        await userEvent.click(screen.getByText("Peer"));
-        await userEvent.click(screen.getByRole("button", { name: "DM を開始" }));
-
-        expect(setDocMock).not.toHaveBeenCalled();
-        expect(navigateMock).toHaveBeenCalledWith("/channels/legacy-dm");
-        expect(onClose).toHaveBeenCalled();
     });
 
     it("shows an inline error when trying to DM with neither a selection nor UID", async () => {

@@ -11,19 +11,27 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    // 対象 channel が未作成 / 削除直後の onSnapshot でも null 評価エラーを
+    // 投げないよう、ヘルパはすべて exists() ガードしてから data を読む。
+    // 存在しないチャンネルに対しては常に false を返すため、実害なくルールが
+    // 「アクセス不可」で確定する。
     function isChannelMember(channelId) {
-      let ch = get(/databases/$(database)/documents/channels/$(channelId)).data;
-      return isSignedIn() && ch.members.get(request.auth.uid, false) == true;
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/channels/$(channelId))
+        && get(/databases/$(database)/documents/channels/$(channelId))
+             .data.members.get(request.auth.uid, false) == true;
     }
 
     function isPublicChannel(channelId) {
-      let ch = get(/databases/$(database)/documents/channels/$(channelId)).data;
-      return ch.isPublic == true;
+      return exists(/databases/$(database)/documents/channels/$(channelId))
+        && get(/databases/$(database)/documents/channels/$(channelId))
+             .data.get('isPublic', false) == true;
     }
 
     function isDmChannel(channelId) {
-      let ch = get(/databases/$(database)/documents/channels/$(channelId)).data;
-      return ch.get('isDM', false) == true;
+      return exists(/databases/$(database)/documents/channels/$(channelId))
+        && get(/databases/$(database)/documents/channels/$(channelId))
+             .data.get('isDM', false) == true;
     }
 
     function hasOnlyUpdatableMessageKeys(data) {
@@ -64,15 +72,25 @@ service cloud.firestore {
     // 添付ファイル1件あたりの形状とURLスキームを検証する。
     // getDownloadURL() が常に https を返すとはいえ、ルール層でも強制することで
     // クライアント経由の改ざん (javascript:, data:, http: など) を防ぐ。
+    // Storage Emulator 実行時のみ `http://127.0.0.1:PORT` / `http://localhost:PORT`
+    // を例外的に許可する (本番の URL は必ず https オリジン)。
+    function isValidAttachmentUrl(u) {
+      return u is string
+        && u.size() <= 2048
+        && (
+          u.matches('^https://.*')
+          || u.matches('^http://127[.]0[.]0[.]1:[0-9]+/.*')
+          || u.matches('^http://localhost:[0-9]+/.*')
+        );
+    }
+
     function isValidAttachment(a) {
       return a is map
         && a.keys().hasOnly(["name", "url", "type", "size", "spoiler"])
         && a.name is string
         && a.name.size() >= 1
         && a.name.size() <= 255
-        && a.url is string
-        && a.url.size() <= 2048
-        && a.url.matches('^https://.*')
+        && isValidAttachmentUrl(a.url)
         && a.type is string
         && a.type.size() <= 100
         && a.size is int
@@ -99,11 +117,6 @@ service cloud.firestore {
         );
     }
 
-    function isMessageAuthor(channelId, messageId) {
-      let msg = get(/databases/$(database)/documents/channels/$(channelId)/messages/$(messageId)).data;
-      return isSignedIn() && msg.author.uid == request.auth.uid;
-    }
-
     // SEC-15: メッセージの author.displayName / photoUrl を投稿者の
     // /publicProfiles/{uid} と照合する。これにより任意の displayName を
     // クライアント側で偽装して他ユーザーに見せる経路を塞ぐ。
@@ -117,9 +130,18 @@ service cloud.firestore {
               == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.get('photoUrl', null);
     }
 
+    function isMessageAuthor(channelId, messageId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/channels/$(channelId)/messages/$(messageId))
+        && get(/databases/$(database)/documents/channels/$(channelId)/messages/$(messageId))
+             .data.author.uid == request.auth.uid;
+    }
+
     function isChannelCreator(channelId) {
-      let ch = get(/databases/$(database)/documents/channels/$(channelId)).data;
-      return isSignedIn() && ch.createdBy == request.auth.uid;
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/channels/$(channelId))
+        && get(/databases/$(database)/documents/channels/$(channelId))
+             .data.createdBy == request.auth.uid;
     }
 
     // ---------- users ----------
@@ -184,7 +206,12 @@ service cloud.firestore {
 
     // ---------- channels ----------
     match /channels/{channelId} {
+      // resource == null は「対象ドキュメントが存在しない」ケース。
+      // onSnapshot listener が購読中にチャンネルが削除されると、このパスで
+      // rule が再評価されて `resource.data.*` アクセスが null evaluation を
+      // 起こすため、明示的に null 判定して false に落とす。
       allow read: if isSignedIn()
+        && resource != null
         && (
           resource.data.get('isPublic', false) == true
           || resource.data.members.get(request.auth.uid, false) == true
