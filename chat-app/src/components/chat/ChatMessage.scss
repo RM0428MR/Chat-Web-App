@@ -28,6 +28,26 @@
     }
   }
 
+  &--highlight {
+    animation: messageJumpFlash 2s ease-out;
+  }
+
+  @keyframes messageJumpFlash {
+    0% {
+      background-color: rgba(var(--color-accent-primary-rgb), 0.28);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &--highlight {
+      animation: none;
+      background-color: rgba(var(--color-accent-primary-rgb), 0.12);
+    }
+  }
+
   .MuiAvatar-root {
     width: 44px;
     height: 44px;

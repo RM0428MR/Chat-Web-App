@@ -28,6 +28,7 @@ type ChatMessageProps = {
     message: MessageDocument;
     isOwn: boolean;
     currentUserId: string;
+    isHighlighted?: boolean;
     onToggleReaction: (messageId: string, emoji: string, hasReacted: boolean) => void;
     onEdit: (message: MessageDocument, newText: string) => void;
     onDelete: (message: MessageDocument) => void;
@@ -39,6 +40,7 @@ export const ChatMessage = memo(({
     message: doc,
     isOwn,
     currentUserId,
+    isHighlighted = false,
     onToggleReaction,
     onEdit,
     onDelete,
@@ -119,7 +121,10 @@ export const ChatMessage = memo(({
     }
 
     return (
-        <article className="message" data-message-id={doc.id}>
+        <article
+            className={isHighlighted ? "message message--highlight" : "message"}
+            data-message-id={doc.id}
+        >
             <Avatar
                 src={doc.author.photoUrl ?? undefined}
                 alt={doc.author.displayName}
