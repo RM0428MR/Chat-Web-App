@@ -274,21 +274,72 @@ export const Chat = ({
         pinMessage: handlePinMessage,
     } = useMessageActions({ channelId, buildMessageTextData, findMessage });
 
+    const [pendingScrollMessageId, setPendingScrollMessageId] = useState<
+        string | null
+    >(null);
+    const [highlightedMessageId, setHighlightedMessageId] = useState<
+        string | null
+    >(null);
+
     const scrollToMessage = useCallback((messageId: string) => {
+        setPendingScrollMessageId(messageId);
+    }, []);
+
+    // ピン留めメッセージに飛んだとき、対象が未ロードの古いメッセージなら
+    // 見つかるまで loadMore() を繰り返す。見つかったら scrollIntoView & ハイライト。
+    // hasMore === false になっても見つからなければ「メッセージが見つかりません」を表示して停止。
+    // classList.add() だと React が再 render でクラスを消してしまうため、
+    // ハイライト状態は highlightedMessageId ステートで保持し ChatMessage 側で描画する。
+    useEffect(() => {
+        if (!pendingScrollMessageId) return;
         const container = chatMessageRef.current;
         if (!container) return;
-        const target = container.querySelector(`[data-message-id="${messageId}"]`);
-        if (!target) return;
-        target.scrollIntoView({ behavior: "smooth", block: "center" });
-        target.classList.add("message--highlight");
-        if (highlightTimerRef.current) {
-            clearTimeout(highlightTimerRef.current);
+
+        const target = container.querySelector(
+            `[data-message-id="${pendingScrollMessageId}"]`,
+        );
+        if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            setHighlightedMessageId(pendingScrollMessageId);
+            if (highlightTimerRef.current) {
+                clearTimeout(highlightTimerRef.current);
+            }
+            highlightTimerRef.current = setTimeout(() => {
+                setHighlightedMessageId(null);
+                highlightTimerRef.current = null;
+            }, MESSAGE_HIGHLIGHT_DURATION_MS);
+            setPendingScrollMessageId(null);
+            return;
         }
-        highlightTimerRef.current = setTimeout(() => {
-            target.classList.remove("message--highlight");
-            highlightTimerRef.current = null;
-        }, MESSAGE_HIGHLIGHT_DURATION_MS);
-    }, [chatMessageRef]);
+
+        if (loadingMore) return;
+        if (hasMore) {
+            loadMore();
+            return;
+        }
+
+        dispatch(
+            addToast({
+                kind: "error",
+                message: "ピン留めされたメッセージが見つかりませんでした。",
+            }),
+        );
+        setPendingScrollMessageId(null);
+    }, [
+        pendingScrollMessageId,
+        messages,
+        hasMore,
+        loadingMore,
+        loadMore,
+        dispatch,
+        chatMessageRef,
+    ]);
+
+    // チャンネル切り替え時は保留中のジャンプ / ハイライトを取り下げる。
+    useEffect(() => {
+        setPendingScrollMessageId(null);
+        setHighlightedMessageId(null);
+    }, [channelId]);
 
     useEffect(
         () => () => {
@@ -432,6 +483,7 @@ export const Chat = ({
                                 message={msg}
                                 isOwn={msg.author.uid === user?.uid}
                                 currentUserId={user?.uid ?? ""}
+                                isHighlighted={msg.id === highlightedMessageId}
                                 onToggleReaction={toggleReaction}
                                 onEdit={handleEditMessage}
                                 onDelete={handleDeleteMessage}
