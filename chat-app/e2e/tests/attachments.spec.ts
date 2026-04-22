@@ -51,5 +51,30 @@ test.describe("attachments", () => {
                 name: /one-pixel\.png.*拡大表示/,
             }),
         ).toBeVisible();
+
+        // ダウンロードボタンは aria-label `${name} をダウンロード` を持つ。
+        // クリック時に:
+        //  (1) ブラウザの download イベントが発火すること (= a[download] 経由の保存)
+        //  (2) 新規タブが開かないこと (別タブで開く旧フォールバックの回帰ガード)
+        const downloadButton = message.root.getByRole("button", {
+            name: /one-pixel\.png\s*をダウンロード/,
+        });
+        await expect(downloadButton).toBeEnabled();
+
+        const newPages: import("@playwright/test").Page[] = [];
+        const context = page.context();
+        const trackNewPage = (p: import("@playwright/test").Page) => {
+            newPages.push(p);
+        };
+        context.on("page", trackNewPage);
+
+        const [download] = await Promise.all([
+            page.waitForEvent("download", { timeout: 15_000 }),
+            downloadButton.click(),
+        ]);
+
+        context.off("page", trackNewPage);
+        expect(newPages).toHaveLength(0);
+        expect(download.suggestedFilename()).toBe("one-pixel.png");
     });
 });

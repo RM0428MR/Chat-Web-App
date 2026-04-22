@@ -1,13 +1,22 @@
 import { useCallback, useState } from "react";
 import { ref as storageRef, getBlob } from "firebase/storage";
 import { storage } from "../firebase";
+import { useAppDispatch } from "../app/hooks";
+import { addToast } from "../features/uiSlice";
 import { reportError } from "../utils/reportError";
 import { triggerDownload } from "../utils/triggerDownload";
 
 export const isSafeAttachmentUrl = (url: string): boolean => {
     try {
         const parsed = new URL(url);
-        return parsed.protocol === "https:";
+        if (parsed.protocol === "https:") return true;
+        // Storage Emulator (firebase emulators) は http のループバックで配信する。
+        // firestore.rules の isValidAttachmentUrl と揃えて、E2E 実行時にも
+        // download / preview ボタンが enabled になるようにする。
+        if (parsed.protocol === "http:") {
+            return parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
+        }
+        return false;
     } catch {
         return false;
     }
@@ -43,6 +52,7 @@ export function useTextFilePreview({
     messageId,
     textFileUrl,
 }: UseTextFilePreviewArgs): UseTextFilePreviewResult {
+    const dispatch = useAppDispatch();
     const [textExpanded, setTextExpanded] = useState(false);
     const [fullText, setFullText] = useState<string | null>(null);
     const [fullTextLoading, setFullTextLoading] = useState(false);
@@ -135,13 +145,19 @@ export function useTextFilePreview({
                     filename,
                     url,
                 });
-                if (!isSafeAttachmentUrl(url)) {
-                    return;
-                }
-                triggerDownload(url, filename, { openInNewTab: true });
+                // 失敗時に `target=_blank` で開く旧フォールバックは撤去した。
+                // Storage の CORS 不備でブラウザにナビゲートさせると「保存したつもりが
+                // 別タブが開く」という明確に壊れた UX になるため、代わりにトーストで
+                // 失敗を伝える。CORS を直せば本来の blob ダウンロードが成功する。
+                dispatch(
+                    addToast({
+                        kind: "error",
+                        message: "ファイルのダウンロードに失敗しました。時間をおいて再度お試しください。",
+                    }),
+                );
             }
         },
-        [messageId, getFileBlob],
+        [messageId, getFileBlob, dispatch],
     );
 
     const ensureFullText = useCallback(async () => {
