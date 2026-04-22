@@ -40,6 +40,21 @@ test.describe("attachments", () => {
             page.getByRole("button", { name: /one-pixel\.png\s*を削除/ }),
         ).toBeVisible();
 
+        // プレビューのチップが左上に貼り付いていないことを検証する。
+        // (`.chatFilePreview` に justify-content: center が効いていれば、
+        //  単一ファイル時は strip の中央に来る。回帰で `flex-start` に
+        //  戻った場合、item の中心は strip の中心から大きくずれる)
+        const previewStrip = page.locator(".chatFilePreview");
+        const previewItem = page.locator(".chatFilePreviewItem").first();
+        const stripBox = await previewStrip.boundingBox();
+        const itemBox = await previewItem.boundingBox();
+        if (!stripBox || !itemBox) throw new Error("preview box not measurable");
+        const stripCenter = stripBox.x + stripBox.width / 2;
+        const itemCenter = itemBox.x + itemBox.width / 2;
+        // 100px の寛容幅: padding や gap のばらつきを許容しつつ、
+        // 左上固定 (中心差が strip 幅 / 2 以上) を明確に落とせる閾値。
+        expect(Math.abs(itemCenter - stripCenter)).toBeLessThan(100);
+
         await expect(chat.sendButton).toBeEnabled();
         await chat.sendButton.click();
 
