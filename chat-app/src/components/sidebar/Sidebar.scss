@@ -61,11 +61,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
-    .MuiSvgIcon-root {
-      color: var(--color-text-muted);
-      flex-shrink: 0;
-    }
   }
 
   .sidebarChannels {
@@ -84,12 +79,6 @@
     .sidebarHeader {
       display: flex;
       align-items: center;
-      gap: 2px;
-
-      .MuiSvgIcon-root {
-        color: var(--color-text-muted);
-        font-size: 1.1rem;
-      }
 
       h4 {
         font-size: var(--font-size-sm);
