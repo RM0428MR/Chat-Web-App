@@ -12,6 +12,8 @@ export class ChannelSettingsModal {
     readonly descriptionInput: Locator;
     readonly saveButton: Locator;
     readonly cancelButton: Locator;
+    readonly closeButton: Locator;
+    readonly readonlyNotice: Locator;
     readonly deleteButton: Locator;
     readonly confirmDialog: Locator;
     readonly confirmDeleteButton: Locator;
@@ -27,6 +29,15 @@ export class ChannelSettingsModal {
         this.cancelButton = this.dialog.getByRole("button", {
             name: "キャンセル",
         });
+        // 非作成者モードでは保存 / キャンセル の代わりに「閉じる」ボタンが出る。
+        // Modal 共通のヘッダー×ボタンも aria-label="閉じる" を持つため、
+        // modalActions 内に限定する。
+        this.closeButton = this.dialog
+            .locator(".modalActions")
+            .getByRole("button", { name: "閉じる" });
+        this.readonlyNotice = this.dialog.getByTestId(
+            "channel-settings-readonly-notice",
+        );
         this.deleteButton = this.dialog.getByRole("button", {
             name: "チャンネルを削除",
         });
