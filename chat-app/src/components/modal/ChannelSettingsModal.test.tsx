@@ -122,6 +122,38 @@ describe("ChannelSettingsModal", () => {
         expect(screen.queryByLabelText("チャンネルを削除")).not.toBeInTheDocument();
     });
 
+    it("renders non-owners in read-only mode with an explanatory notice", () => {
+        currentUser = { uid: "stranger" };
+        render(
+            <ChannelSettingsModal open={true} onClose={vi.fn()} channel={makeChannel()} />
+        );
+
+        expect(
+            screen.getByTestId("channel-settings-readonly-notice")
+        ).toHaveTextContent(/編集・削除はできません/);
+
+        const name = screen.getByLabelText("チャンネル名") as HTMLInputElement;
+        const description = screen.getByLabelText("説明") as HTMLTextAreaElement;
+        expect(name).toBeDisabled();
+        expect(name).toHaveAttribute("readOnly");
+        expect(description).toBeDisabled();
+        expect(description).toHaveAttribute("readOnly");
+
+        // 保存ボタンは表示されず、閉じるボタンだけが残る。
+        expect(screen.queryByRole("button", { name: "保存" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "閉じる" })).toBeInTheDocument();
+    });
+
+    it("does not render the read-only notice for the owner", () => {
+        render(
+            <ChannelSettingsModal open={true} onClose={vi.fn()} channel={makeChannel()} />
+        );
+        expect(
+            screen.queryByTestId("channel-settings-readonly-notice")
+        ).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "保存" })).toBeInTheDocument();
+    });
+
     it("deletes the channel after confirm, clears active channel and navigates home", async () => {
         const onClose = vi.fn();
         render(

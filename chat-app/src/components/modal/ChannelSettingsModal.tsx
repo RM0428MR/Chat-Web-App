@@ -94,6 +94,15 @@ export const ChannelSettingsModal = ({ open, onClose, channel }: ChannelSettings
     return (
         <Modal open={open} title="チャンネル設定" onClose={onClose}>
             <div className="channelSettingsForm">
+                {!isOwner && (
+                    <p
+                        className="channelSettingsReadonlyNotice"
+                        role="status"
+                        data-testid="channel-settings-readonly-notice"
+                    >
+                        このチャンネルは別のユーザーが作成したため、編集・削除はできません。
+                    </p>
+                )}
                 <div className="u-mb-4">
                     <label htmlFor="channel-name">チャンネル名</label>
                     <input
@@ -103,6 +112,9 @@ export const ChannelSettingsModal = ({ open, onClose, channel }: ChannelSettings
                         onChange={(e) => setChannelName(e.target.value)}
                         maxLength={CHANNEL_NAME_MAX_LENGTH}
                         required
+                        disabled={!isOwner}
+                        readOnly={!isOwner}
+                        aria-readonly={!isOwner}
                     />
                 </div>
                 <div className="u-mb-4">
@@ -113,6 +125,9 @@ export const ChannelSettingsModal = ({ open, onClose, channel }: ChannelSettings
                         onChange={(e) => setDescription(e.target.value)}
                         maxLength={CHANNEL_DESCRIPTION_MAX_LENGTH}
                         rows={3}
+                        disabled={!isOwner}
+                        readOnly={!isOwner}
+                        aria-readonly={!isOwner}
                     />
                 </div>
 
@@ -124,16 +139,18 @@ export const ChannelSettingsModal = ({ open, onClose, channel }: ChannelSettings
                         type="button"
                         onClick={onClose}
                     >
-                        キャンセル
+                        {isOwner ? "キャンセル" : "閉じる"}
                     </button>
-                    <button
-                        className="modalSubmit"
-                        type="button"
-                        onClick={handleSave}
-                        disabled={saving}
-                    >
-                        {saving ? "保存中..." : "保存"}
-                    </button>
+                    {isOwner && (
+                        <button
+                            className="modalSubmit"
+                            type="button"
+                            onClick={handleSave}
+                            disabled={saving}
+                        >
+                            {saving ? "保存中..." : "保存"}
+                        </button>
+                    )}
                 </div>
 
                 {isOwner && (
