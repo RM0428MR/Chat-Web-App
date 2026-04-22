@@ -92,4 +92,54 @@ test.describe("attachments", () => {
         expect(newPages).toHaveLength(0);
         expect(download.suggestedFilename()).toBe("one-pixel.png");
     });
+
+    test("画像ライトボックスはビューポート中央に表示される", async ({
+        page,
+    }) => {
+        const chat = new ChatPage(page);
+        await chat.goto();
+        const channel = uniqueChannelName("lightbox-center");
+        await chat.createChannel(channel);
+        await chat.openChannel(channel);
+
+        const caption = uniqueMessageText("lightbox-center");
+        await expect(chat.messageInput).toBeEnabled();
+        await chat.messageInput.fill(caption);
+        await page.locator('input[type="file"]').setInputFiles({
+            name: "center.png",
+            mimeType: "image/png",
+            buffer: onePixelPngBuffer(),
+        });
+        await expect(
+            page.getByRole("button", { name: /center\.png\s*を削除/ }),
+        ).toBeVisible();
+        await expect(chat.sendButton).toBeEnabled();
+        await chat.sendButton.click();
+
+        const message = chat.messageByText(caption);
+        await expect(message.root).toBeVisible({ timeout: 15_000 });
+
+        // ライトボックスを開き、dialog の中心がビューポート中心にほぼ一致することを
+        // 確認する。`index.scss` の `* { margin: 0 }` が UA default の
+        // `dialog { margin: auto }` を殺して左上に張り付いていた回帰を防ぐ。
+        await message.root
+            .getByRole("button", { name: /center\.png.*拡大表示/ })
+            .click();
+        const dialog = page.getByRole("dialog", { name: "画像プレビュー" });
+        await expect(dialog).toBeVisible();
+
+        const dialogBox = await dialog.boundingBox();
+        const viewport = page.viewportSize();
+        if (!dialogBox || !viewport) {
+            throw new Error("dialog / viewport not measurable");
+        }
+        const dialogCenterX = dialogBox.x + dialogBox.width / 2;
+        const dialogCenterY = dialogBox.y + dialogBox.height / 2;
+        const viewportCenterX = viewport.width / 2;
+        const viewportCenterY = viewport.height / 2;
+        // 左上張り付き (= margin auto が効いてない) の回帰では中心差が
+        // dialog 半径以上になるため、緩めの 80px でも確実に落とせる。
+        expect(Math.abs(dialogCenterX - viewportCenterX)).toBeLessThan(80);
+        expect(Math.abs(dialogCenterY - viewportCenterY)).toBeLessThan(80);
+    });
 });
