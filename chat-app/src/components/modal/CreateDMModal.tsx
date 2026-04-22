@@ -84,15 +84,12 @@ export const CreateDMModal = ({ open, onClose }: CreateDMModalProps) => {
 
             const dmId = buildDirectMessageChannelId(currentUser.uid, targetUid);
             const dmRef = doc(db, FIRESTORE_PATHS.CHANNELS, dmId);
-            const dmSnapshot = await getDoc(dmRef);
-            if (dmSnapshot.exists()) {
-                dispatch(setChannelInfo({ channelId: dmId }));
-                navigate(`/channels/${dmId}`);
-                onClose();
-                return;
-            }
 
-            // id が異なる旧仕様の DM が残っている可能性があるので members から探す
+            // 既存 DM の探索は必ず membership query 経由で行う。
+            // getDoc(dmRef) を直接使うと、存在しない doc に対する read rule 評価で
+            // `resource` が null となり PERMISSION_DENIED になる (新規 DM の場合)。
+            // members.{uid} フィルタ付き query であれば自分が member である doc しか
+            // 走査しないため、rule も安全に true 判定できる。
             const channelsRef = collection(db, FIRESTORE_PATHS.CHANNELS);
             const membershipQuery = query(
                 channelsRef,

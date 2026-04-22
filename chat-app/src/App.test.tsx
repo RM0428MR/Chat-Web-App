@@ -12,11 +12,16 @@ const reportErrorMock = vi.hoisted(() => vi.fn());
 
 let user: { uid: string; displayName: string; photoUrl: string | null } | null = null;
 let theme: "dark" | "light" = "dark";
+let authReady = true;
 
 vi.mock("./app/hooks", () => ({
     useAppDispatch: () => dispatchMock,
     useAppSelector: (sel: (s: unknown) => unknown) =>
-        sel({ user: { user }, ui: { theme }, channel: { channelId: null } }),
+        sel({
+            user: { user, authReady },
+            ui: { theme },
+            channel: { channelId: null },
+        }),
 }));
 vi.mock("./firebase", () => ({
     auth: { onAuthStateChanged: onAuthStateChangedMock },
@@ -66,6 +71,7 @@ describe("App", () => {
     beforeEach(() => {
         user = null;
         theme = "dark";
+        authReady = true;
         dispatchMock.mockReset();
         onAuthStateChangedMock.mockReset().mockImplementation(() => () => {});
         isFirebaseConfiguredMock.mockReset().mockReturnValue(true);

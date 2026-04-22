@@ -16,22 +16,35 @@
   }
 
   .loginDesc {
-    color: var(--color-text-muted);
+    // WCAG 2.1 AA の 4.5:1 を満たすため、`--color-text-muted` (#a7a29b) ではなく
+    // 本文と同等の primary text を使う。ログイン画面は情報量が少なく、muted にする
+    // 意味が弱いため contrast を優先する。
+    color: var(--color-text-primary);
     font-size: var(--font-size-md);
     margin: 0;
   }
 
   button {
     width: 240px;
-    background-color: var(--color-button-bg);
-    color: var(--color-button-text);
+    // WCAG 2.1 AA (4.5:1) を満たす contrast を確保するため、ログイン CTA は
+    // テーマの light/chalk 両方で暗い背景 + 白字に固定する。
+    // `--color-button-bg` (= accent-strong) は light 系テーマで #9eb7cf となり、
+    // 白字との contrast が 2.07:1 で axe-core の color-contrast ルールを落とす。
+    background-color: #3a5a78;
+    color: #ffffff;
     font-weight: var(--font-weight-bold);
     padding: var(--space-3) var(--space-5);
     border-radius: var(--radius-md);
     font-size: var(--font-size-md);
 
     &:hover {
-      opacity: 0.9;
+      background-color: #2f4a63;
+    }
+
+    &:disabled {
+      background-color: #7a8a99;
+      color: #ffffff;
+      cursor: not-allowed;
     }
 
     &:focus-visible {

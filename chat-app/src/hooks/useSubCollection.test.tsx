@@ -51,6 +51,7 @@ vi.mock("../app/hooks", () => ({
 
 vi.mock("../utils/reportError", () => ({
     reportError: vi.fn(),
+    reportListenerTermination: vi.fn().mockReturnValue(false),
 }));
 
 vi.mock("../utils/parseAuthor", () => ({
