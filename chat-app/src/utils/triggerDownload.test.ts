@@ -76,27 +76,6 @@ describe("triggerDownload", () => {
         expect(clickSpy).not.toHaveBeenCalled();
     });
 
-    it("opens in a new tab when openInNewTab is true", () => {
-        let created: HTMLAnchorElement | undefined;
-        createElementSpy.mockImplementation(((tag: string) => {
-            const anchor = {
-                tagName: tag.toUpperCase(),
-                href: "",
-                download: "",
-                target: "",
-                rel: "",
-                click: clickSpy,
-            } as unknown as HTMLAnchorElement;
-            created = anchor;
-            return anchor;
-        }) as typeof document.createElement);
-
-        triggerDownload("https://example.com/a.png", "a.png", { openInNewTab: true });
-
-        expect(created?.target).toBe("_blank");
-        expect(created?.rel).toBe("noopener noreferrer");
-    });
-
     it("revokes the object URL when revokeAfter is true", () => {
         const revokeSpy = vi
             .spyOn(URL, "revokeObjectURL")

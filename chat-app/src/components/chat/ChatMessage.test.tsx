@@ -47,6 +47,15 @@ vi.mock("firebase/storage", () => ({
     getBlob: vi.fn(),
 }));
 
+// useTextFilePreview (indirectly used by ChatMessage) が useAppDispatch を
+// 通じて Redux store を要求するようになったので、Provider を追加する代わりに
+// Redux フック呼び出しをここでモックする。この test suite の関心は表示と
+// 編集/削除ダイアログの挙動で、dispatch の発火検証はここでは不要。
+vi.mock("../../app/hooks", () => ({
+    useAppDispatch: () => vi.fn(),
+    useAppSelector: (selector: (s: unknown) => unknown) => selector({}),
+}));
+
 const createMessage = (overrides?: Partial<MessageDocument>): MessageDocument =>
     ({
         id: "message-1",
