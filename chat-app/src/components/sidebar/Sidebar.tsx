@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import "./Sidebar.scss";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import ChatIcon from "@mui/icons-material/Chat";
 import { SidebarChannel } from "./SidebarChannel";
@@ -77,13 +76,11 @@ export const Sidebar = ({
                             </div>
                             <h3>{user?.displayName ?? "Chat"}</h3>
                         </div>
-                        <ExpandMoreIcon aria-hidden="true" />
                     </div>
 
                     <div className="sidebarChannels">
                         <div className="sidebarChannelsHeader">
                             <div className="sidebarHeader">
-                                <ExpandMoreIcon aria-hidden="true" />
                                 <h4>チャンネル</h4>
                             </div>
                             <button
@@ -127,7 +124,6 @@ export const Sidebar = ({
 
                         <div className="sidebarChannelsHeader">
                             <div className="sidebarHeader">
-                                <ExpandMoreIcon aria-hidden="true" />
                                 <h4>{COMMON_MESSAGES.DIRECT_MESSAGE_LABEL}</h4>
                             </div>
                             <button
