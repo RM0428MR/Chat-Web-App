@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import "./PinnedMessages.scss";
 import { Avatar } from "@mui/material";
 import PushPinIcon from "@mui/icons-material/PushPin";
@@ -17,16 +16,6 @@ const sliceGraphemes = (text: string, length: number) =>
     Array.from(text).slice(0, length).join("");
 
 export const PinnedMessages = ({ pinnedMessages, loading, onUnpin, onClose, onNavigate }: PinnedMessagesProps) => {
-    const rafRef = useRef<number | null>(null);
-
-    useEffect(() => {
-        return () => {
-            if (rafRef.current !== null) {
-                cancelAnimationFrame(rafRef.current);
-                rafRef.current = null;
-            }
-        };
-    }, []);
 
     return (
         <aside className="pinnedMessages" aria-label="ピン留めメッセージ">
@@ -59,14 +48,12 @@ export const PinnedMessages = ({ pinnedMessages, loading, onUnpin, onClose, onNa
                         <button
                             className="pinnedMessageNavigate"
                             onClick={() => {
+                                // onNavigate を先に呼ぶことで Chat 側の pendingScrollMessageId が
+                                // このイベントの state flush に載る。onClose の後に setTimeout/rAF
+                                // で遅延実行すると、パネルのアンマウントで cleanup が走って
+                                // スクロールが発火しないケースがあったため廃止。
+                                onNavigate(msg.id);
                                 onClose();
-                                if (rafRef.current !== null) {
-                                    cancelAnimationFrame(rafRef.current);
-                                }
-                                rafRef.current = requestAnimationFrame(() => {
-                                    rafRef.current = null;
-                                    onNavigate(msg.id);
-                                });
                             }}
                             type="button"
                             aria-label={`メッセージに移動: ${sliceGraphemes(msg.text, 50)}`}
