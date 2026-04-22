@@ -97,6 +97,20 @@ describe("Sidebar", () => {
         expect(screen.getByText("DM はありません")).toBeInTheDocument();
     });
 
+    it("does not render decorative arrow icons in the sidebar top or section headers", () => {
+        const { container } = renderSidebar();
+
+        // Arrow 類の装飾は削除済み。ブランド列とセクション見出しに SVG が
+        // 生えていないことを確認する (追加ボタンはヘッダーの外なので
+        // .sidebarHeader に限定して検証する)。
+        const brandRow = container.querySelector(".sidebarTop");
+        expect(brandRow?.querySelector("svg")).toBeNull();
+
+        for (const header of container.querySelectorAll(".sidebarHeader")) {
+            expect(header.querySelector("svg")).toBeNull();
+        }
+    });
+
     it("renders public channels and the peer display name for DMs", () => {
         channels.push(
             buildChannel({ id: "c1", channelName: "general" }),
