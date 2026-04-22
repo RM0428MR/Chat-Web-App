@@ -1,4 +1,10 @@
 .modal {
+  // index.scss の普遍 `* { margin: 0 }` が UA default の
+  // `dialog { margin: auto }` を上書きして、`inset: 0` と組み合わさって
+  // 左上張り付きになる。明示的に `margin: auto` を付け直して中央寄せに戻す。
+  position: fixed;
+  inset: 0;
+  margin: auto;
   border: none;
   border-radius: var(--radius-lg);
   padding: 0;
