@@ -33,7 +33,9 @@ export default defineConfig({
             name: "chromium",
             use: {
                 ...devices["Desktop Chrome"],
-                storageState: "e2e/.auth/user.json",
+                // 既定で Alice のセッションを読み込む。Bob のセッションが必要なテストは
+                // test.use({ storageState: AUTH_STATE.bob }) で上書きする。
+                storageState: "e2e/.auth/alice.json",
             },
             dependencies: ["setup"],
         },

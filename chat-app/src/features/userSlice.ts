@@ -9,6 +9,7 @@ import type { RootState } from "../app/store";
 
 const initialState: UserState = {
     user: null,
+    authReady: false,
 };
 
 export const userSlice = createSlice({
@@ -17,9 +18,11 @@ export const userSlice = createSlice({
     reducers: {
         login: (state, action: PayloadAction<AuthUser>) => {
             state.user = action.payload;
+            state.authReady = true;
         },
         logout: (state) => {
             state.user = null;
+            state.authReady = true;
         },
     },
 });
@@ -33,6 +36,8 @@ export const selectAuthUser = (state: RootState): AuthUser | null =>
     state.user.user;
 export const selectIsAuthenticated = (state: RootState): boolean =>
     state.user.user !== null;
+export const selectAuthReady = (state: RootState): boolean =>
+    state.user.authReady;
 /** displayName まで揃った user のみを返す。返り値が null なら呼び出し元は UI で
  *  「displayName を設定してください」と案内する等のフェイルセーフに進める。 */
 export const selectCompleteAuthUser = (

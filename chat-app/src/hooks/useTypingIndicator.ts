@@ -2,7 +2,10 @@ import { useEffect, useRef, useCallback, useState } from "react";
 import { doc, setDoc, deleteDoc, collection, onSnapshot, Timestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAppSelector } from "../app/hooks";
-import { reportError } from "../utils/reportError";
+import {
+    reportError,
+    reportListenerTermination,
+} from "../utils/reportError";
 import { FIRESTORE_PATHS } from "../constants/firestorePaths";
 
 const TYPING_TIMEOUT = 3000;
@@ -57,7 +60,9 @@ export function useTypingIndicator(channelId: string | null) {
                 setTypingUsers(users);
             },
             (err) => {
-                reportError(err, "useTypingIndicator.onSnapshot", { channelId });
+                reportListenerTermination(err, "useTypingIndicator.onSnapshot", {
+                    channelId,
+                });
             },
         );
 

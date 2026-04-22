@@ -516,6 +516,65 @@ describe("messages", () => {
         );
     });
 
+    it("accepts emulator loopback URLs for local E2E (SEC-12)", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        for (const url of [
+            "http://127.0.0.1:9299/v0/b/demo.appspot.com/o/a.png?alt=media",
+            "http://localhost:9299/v0/b/demo.appspot.com/o/b.png?alt=media",
+        ]) {
+            await assertSucceeds(
+                addDoc(collection(db, "channels/pub/messages"), {
+                    text: "hi",
+                    author: {
+                        uid: ALICE,
+                        displayName: "Alice",
+                        photoUrl: null,
+                    },
+                    mentioned: [],
+                    edited: false,
+                    deleted: false,
+                    pinned: false,
+                    pinnedAt: null,
+                    attachments: [
+                        {
+                            name: "a.png",
+                            url,
+                            type: "image/png",
+                            size: 123,
+                        },
+                    ],
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                }),
+            );
+        }
+    });
+
+    it("still rejects arbitrary http hosts that are not emulators", async () => {
+        const db = testEnv.authenticatedContext(ALICE).firestore();
+        await assertFails(
+            addDoc(collection(db, "channels/pub/messages"), {
+                text: "hi",
+                author: { uid: ALICE, displayName: "Alice", photoUrl: null },
+                mentioned: [],
+                edited: false,
+                deleted: false,
+                pinned: false,
+                pinnedAt: null,
+                attachments: [
+                    {
+                        name: "a.png",
+                        url: "http://evil.example.com/a.png",
+                        type: "image/png",
+                        size: 123,
+                    },
+                ],
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            }),
+        );
+    });
+
     // REV-001: spoiler モードの添付は Firestore で受理される
     it("accepts attachments with optional spoiler flag (REV-001)", async () => {
         const db = testEnv.authenticatedContext(ALICE).firestore();

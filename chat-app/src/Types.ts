@@ -46,6 +46,10 @@ export type AuthStatus =
 
 export type UserState = {
     user: AuthUser | null;
+    /** onAuthStateChanged が初回発火するまでは true。AuthGuard や /login のリダイレクトは
+     *  この値が false になるまで判断を保留し、「未ログイン → /login → 認証済 → / 」の
+     *  ミスバウンスで直接 /settings などに goto したテストが主要画面へ飛ばされるのを防ぐ。 */
+    authReady: boolean;
 };
 
 // --- Author (Firestore メッセージ埋め込み用 — PII 最小化) ---

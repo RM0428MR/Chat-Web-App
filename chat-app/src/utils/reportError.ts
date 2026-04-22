@@ -105,3 +105,35 @@ export const isNonRetryableFirebaseError = (err: ReportedError): boolean => {
         "already-exists",
     ].includes(code);
 };
+
+/**
+ * onSnapshot listener の想定済み終了 (チャンネル削除・除名・サインアウト直後) を、
+ * error-level ログとして報告しないためのヘルパ。
+ *
+ * - `permission-denied`: rule 側が false に落ちて発火する正常な終了シーケンス。
+ *   当該 listener は呼び出し側 useEffect のクリーンアップで unsubscribe される想定。
+ * - それ以外 (unavailable, internal など): `reportError` に委譲して error-level ログ。
+ *
+ * 返り値 true は「想定済み終了として呑み込んだ」、false は「通常の error 経路」を表す。
+ */
+export const reportListenerTermination = (
+    err: ReportedError,
+    context: ReportContext,
+    extras?: ReportExtras,
+): boolean => {
+    const code =
+        typeof err === "object" && err !== null && "code" in err
+            ? String((err as { code: unknown }).code)
+            : "";
+    if (code === "permission-denied") {
+        const line = `[${context}] listener terminated: ${code}`;
+        if (extras) {
+            console.debug(line, extras);
+        } else {
+            console.debug(line);
+        }
+        return true;
+    }
+    reportError(err, context, extras);
+    return false;
+};
