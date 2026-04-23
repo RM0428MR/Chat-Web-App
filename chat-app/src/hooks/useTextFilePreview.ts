@@ -41,6 +41,14 @@ type UseTextFilePreviewResult = {
     ensureFullText: () => Promise<string | null>;
 };
 
+type ResolveTextContentOptions = {
+    url?: string;
+    cachedValue: string | null;
+    context: "fetchFullText" | "handleViewTextFile" | "ensureFullText";
+    onLoaded?: (text: string) => void;
+    fallbackText?: string;
+};
+
 /**
  * `textFileUrl` に退避された長文メッセージ本文の取得・キャッシュと、
  * 添付ファイルの安全なダウンロードをまとめる。
@@ -89,22 +97,51 @@ export function useTextFilePreview({
         [getFileBlob],
     );
 
+    const resolveTextContent = useCallback(
+        async ({
+            url,
+            cachedValue,
+            context,
+            onLoaded,
+            fallbackText,
+        }: ResolveTextContentOptions): Promise<string | null> => {
+            if (!url) return null;
+            if (cachedValue !== null) return cachedValue;
+
+            try {
+                const text = await fetchTextContent(url);
+                onLoaded?.(text);
+                return text;
+            } catch (err) {
+                reportError(err, `useTextFilePreview.${context}`, {
+                    messageId,
+                    textFileUrl: url,
+                });
+                if (fallbackText === undefined) {
+                    return null;
+                }
+                onLoaded?.(fallbackText);
+                return fallbackText;
+            }
+        },
+        [fetchTextContent, messageId],
+    );
+
     const fetchFullText = useCallback(async () => {
         if (!textFileUrl || fullText !== null) return;
         setFullTextLoading(true);
         try {
-            const text = await fetchTextContent(textFileUrl);
-            setFullText(text);
-        } catch (err) {
-            reportError(err, "useTextFilePreview.fetchFullText", {
-                messageId,
-                textFileUrl,
+            await resolveTextContent({
+                url: textFileUrl,
+                cachedValue: fullText,
+                context: "fetchFullText",
+                onLoaded: setFullText,
+                fallbackText: "全文の取得に失敗しました。",
             });
-            setFullText("全文の取得に失敗しました。");
         } finally {
             setFullTextLoading(false);
         }
-    }, [textFileUrl, fetchTextContent, fullText, messageId]);
+    }, [textFileUrl, fullText, resolveTextContent]);
 
     const handleExpandToggle = useCallback(() => {
         if (!textExpanded && fullText === null) {
@@ -115,23 +152,17 @@ export function useTextFilePreview({
 
     const handleViewTextFile = useCallback(async () => {
         if (!textFileUrl) return;
-        if (textFileContent !== null) {
-            setTextFileModalOpen(true);
-            return;
-        }
-        try {
-            const text = await fetchTextContent(textFileUrl);
-            setTextFileContent(text);
-            setTextFileModalOpen(true);
-        } catch (err) {
-            reportError(err, "useTextFilePreview.handleViewTextFile", {
-                messageId,
-                textFileUrl,
-            });
-            setTextFileContent("ファイルの取得に失敗しました。");
+        const text = await resolveTextContent({
+            url: textFileUrl,
+            cachedValue: textFileContent,
+            context: "handleViewTextFile",
+            onLoaded: setTextFileContent,
+            fallbackText: "ファイルの取得に失敗しました。",
+        });
+        if (text !== null) {
             setTextFileModalOpen(true);
         }
-    }, [textFileUrl, fetchTextContent, textFileContent, messageId]);
+    }, [textFileUrl, textFileContent, resolveTextContent]);
 
     const handleDownload = useCallback(
         async (url: string, filename: string) => {
@@ -161,20 +192,13 @@ export function useTextFilePreview({
     );
 
     const ensureFullText = useCallback(async () => {
-        if (!textFileUrl) return null;
-        if (fullText !== null) return fullText;
-        try {
-            const text = await fetchTextContent(textFileUrl);
-            setFullText(text);
-            return text;
-        } catch (err) {
-            reportError(err, "useTextFilePreview.ensureFullText", {
-                messageId,
-                textFileUrl,
-            });
-            return null;
-        }
-    }, [textFileUrl, fullText, fetchTextContent, messageId]);
+        return resolveTextContent({
+            url: textFileUrl,
+            cachedValue: fullText,
+            context: "ensureFullText",
+            onLoaded: setFullText,
+        });
+    }, [textFileUrl, fullText, resolveTextContent]);
 
     const closeTextFileModal = useCallback(() => {
         setTextFileModalOpen(false);
