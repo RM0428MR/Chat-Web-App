@@ -38,6 +38,24 @@ export const clearFirestore = () =>
         { method: "DELETE" },
     );
 
+/**
+ * 累積した channels / messages / pinnedMessages のみを Firestore からまとめて削除する。
+ * users / publicProfiles を残すので、 syncUserProfile を再走させず rule の前提条件
+ * (`users/{uid}` の存在) を維持できる。 spec 単位の beforeEach から呼ぶ前提。
+ */
+export const clearChannelData = async () => {
+    // 各コレクションを path 指定で DELETE すれば子サブコレクションも含めて消える。
+    const paths = ["channels"];
+    for (const path of paths) {
+        await emulatorFetch(
+            `${hosts.firestore}/emulator/v1/projects/${EMULATOR_PROJECT_ID}/databases/(default)/documents/${path}`,
+            { method: "DELETE" },
+        ).catch(() => {
+            // コレクションがまだ無い場合の 404 を握りつぶす。
+        });
+    }
+};
+
 export const clearAuth = () =>
     emulatorFetch(
         `${hosts.auth}/emulator/v1/projects/${EMULATOR_PROJECT_ID}/accounts`,

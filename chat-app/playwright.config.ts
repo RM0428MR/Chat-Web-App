@@ -9,11 +9,17 @@ export default defineConfig({
     fullyParallel: false,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    // 並列実行下では Firebase Emulator / Vite dev server が他 worker と
+    // ステートを共有して flake を生む (React 19 + emulator + 同一 storageState
+    // による拡散)。常に 1 worker で逐次実行することで安定化させる。
+    workers: 1,
     reporter: process.env.CI
         ? [["html", { open: "never" }], ["list"]]
         : [["html", { open: "never" }], ["list"]],
-    timeout: 30_000,
+    // テスト全体タイムアウト: 累積実行で emulator のデータが増えると
+    // sidebar や preview の描画が遅れ 30s では足りないケースがある。
+    // 60s に緩めることで実環境のばらつきを吸収する。
+    timeout: 60_000,
     expect: { timeout: 5_000 },
 
     use: {

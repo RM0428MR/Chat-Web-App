@@ -13,9 +13,9 @@ type UseChatScrollArgs = {
 };
 
 type UseChatScrollResult = {
-    chatMessageRef: RefObject<HTMLDivElement>;
-    messageEndRef: RefObject<HTMLDivElement>;
-    sentinelRef: RefObject<HTMLDivElement>;
+    chatMessageRef: RefObject<HTMLDivElement | null>;
+    messageEndRef: RefObject<HTMLDivElement | null>;
+    sentinelRef: RefObject<HTMLDivElement | null>;
     handleScroll: () => void;
 };
 

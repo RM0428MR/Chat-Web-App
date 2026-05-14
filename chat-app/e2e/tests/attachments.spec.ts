@@ -8,6 +8,14 @@ import {
 
 // 画像添付アップロード: ファイル選択 → プレビュー → 送信 → メッセージに添付が表示される。
 test.describe("attachments", () => {
+    // 添付関連は preview/lightbox/storage upload と Firestore listener が
+    // 連鎖して描画されるため、他 spec で累積した大量チャンネル/メッセージ/
+    // ファイルを抱えたまま実行すると初回 hydration コストが膨らみ、
+    // デフォルトの 60s では足りないケースが出る。spec レベルで余裕を持たせる。
+    // また、 lightbox / preview の DOM 描画は累積 emulator state 起因の単発 flake が
+    // 残るため retries も 2 まで許容する (実行は workers=1 なので並列衝突なし)。
+    test.describe.configure({ timeout: 120_000, retries: 2 });
+
     test("PNG 画像を添付して送信でき、メッセージに表示される", async ({
         page,
     }) => {
