@@ -19,7 +19,7 @@ React + Firebase で構築したリアルタイムチャットアプリケーシ
 
 ```mermaid
 graph TD
-    A[React 18 SPA] --> B[Redux Toolkit]
+    A[React 19 SPA] --> B[Redux Toolkit]
     A --> C[Firebase SDK]
     C --> D[Authentication]
     C --> E[Firestore]
@@ -35,19 +35,22 @@ graph TD
 
 | カテゴリ | 技術 |
 | --- | --- |
-| フレームワーク | React 18 |
-| 状態管理 | Redux Toolkit |
+| フレームワーク | React 19 (19.2) |
+| 状態管理 | Redux Toolkit 2 |
 | ルーティング | react-router v7 |
-| BaaS | Firebase (Auth, Firestore, Storage, App Check, Hosting) |
-| ビルドツール | Vite 8 |
-| 言語 | TypeScript (strict) |
-| テスト | Vitest + Testing Library |
+| BaaS | Firebase 11 (Auth, Firestore, Storage, App Check, Hosting) |
+| ビルドツール | Vite 8 (rolldown) |
+| 言語 | TypeScript 5 (strict) |
+| ユニットテスト | Vitest 4 + Testing Library |
+| E2E テスト | Playwright + Firebase Emulator |
 | リント | oxlint |
-| パッケージ管理 | pnpm |
+| パッケージ管理 | pnpm 10 |
 | CI/CD | GitHub Actions |
 | Git Hooks | lefthook |
 | スタイリング | Sass + CSS Custom Properties |
-| UI コンポーネント | MUI (部分使用) |
+| UI コンポーネント | MUI 7 (`@mui/material`, `@mui/icons-material`) |
+| Markdown | react-markdown 10 (+ remark-gfm / remark-breaks) |
+| Error Boundary | react-error-boundary 6 |
 
 ## セットアップ
 
@@ -94,14 +97,20 @@ make dev
 
 | コマンド | 説明 |
 | --- | --- |
-| `make dev` | 開発サーバー起動 |
-| `make build` | 本番ビルド |
-| `make test` | テスト実行 |
+| `make dev` | 開発サーバー起動 (Vite, http://localhost:3000) |
+| `make dev-emulator` | Firebase Emulator + 開発サーバーを同時起動 |
+| `make emulator` | Firebase Emulator (auth/firestore/storage) のみ起動 |
+| `make build` | 本番ビルド (`chat-app/build/` に出力) |
+| `make test` | ユニットテスト (Vitest, 1 回) |
 | `make ci` | CI チェック (install -> test -> build) |
-| `make deploy` | Firebase にデプロイ |
-| `make deploy-rules` | Firestore Rules のみデプロイ |
+| `make deploy` | Firebase Hosting / Rules を一括デプロイ |
+| `make deploy-hosting` | Hosting のみデプロイ |
+| `make deploy-rules` | Firestore / Storage Rules のみデプロイ |
 | `make deploy-storage-cors` | Storage バケットの CORS 設定を適用 |
+| `make preview` | ビルド成果物を Hosting Emulator で確認 |
 | `make clean` | ビルド成果物削除 |
+
+> chat-app 配下では `pnpm test:e2e` (Playwright + Firebase Emulator) も利用可能。詳細は [chat-app/README.md](./chat-app/README.md)。
 
 ## プロジェクト構成
 
@@ -113,22 +122,29 @@ Chat-Web-2/
 │   │   ├── components/
 │   │   │   ├── chat/          # チャット画面 (メッセージ一覧、入力、リアクション)
 │   │   │   ├── login/         # ログイン画面
-│   │   │   ├── modal/         # モーダル (チャンネル作成、DM 作成)
+│   │   │   ├── modal/         # 共通 Modal (チャンネル作成、設定、画像 lightbox 等)
 │   │   │   ├── pages/         # ページコンポーネント (設定、404)
 │   │   │   ├── sidebar/       # サイドバー (チャンネル/DM 一覧)
 │   │   │   └── toast/         # トースト通知
 │   │   ├── features/          # Redux slices
-│   │   ├── hooks/             # カスタムフック
+│   │   ├── hooks/             # カスタムフック (useChatScroll, useSendMessage, useDraft 等)
 │   │   ├── styles/            # デザイントークン
+│   │   ├── rules/             # Firestore / Storage Rules 統合テスト
 │   │   └── utils/             # ユーティリティ
+│   ├── e2e/                   # Playwright E2E
+│   │   ├── tests/             # spec ファイル
+│   │   ├── pages/             # Page Object
+│   │   └── fixtures/          # Emulator ヘルパー / テストユーザー
+│   ├── playwright.config.ts
 │   ├── vitest.config.ts
 │   └── vite.config.ts
 ├── firestore.rules            # Firestore セキュリティルール
 ├── storage.rules              # Cloud Storage セキュリティルール
-├── firebase.json              # Firebase 設定
-├── lefthook.yml               # Git hooks
+├── firebase.json              # Firebase 設定 (本番)
+├── firebase.e2e.json          # Firebase Emulator 設定 (E2E 用)
+├── lefthook.yml               # Git hooks (pre-commit lint / pre-push build+test / commit-msg)
 ├── Makefile                   # タスクランナー
-└── .github/workflows/ci.yml   # CI パイプライン
+└── .github/workflows/ci.yml   # CI パイプライン (Lint / Typecheck / Test / E2E / Rules / audit)
 ```
 
 ## セキュリティ
