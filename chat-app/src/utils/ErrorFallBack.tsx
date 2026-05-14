@@ -15,6 +15,10 @@ export const ErrorFallBack = ({ error, resetErrorBoundary }: FallbackProps) => {
         }
     };
 
+    // react-error-boundary v6 以降は error の型が unknown のため narrow する。
+    const errorMessage =
+        error instanceof Error ? error.message : String(error);
+
     return (
         <div role="alert" className="errorFallback">
             <h2>予期しないエラーが発生しました</h2>
@@ -24,7 +28,7 @@ export const ErrorFallBack = ({ error, resetErrorBoundary }: FallbackProps) => {
             </p>
             <details className="errorFallbackDetails">
                 <summary>技術的な詳細</summary>
-                <pre>{error.message}</pre>
+                <pre>{errorMessage}</pre>
             </details>
             <div className="errorFallbackActions">
                 <button type="button" onClick={resetErrorBoundary}>

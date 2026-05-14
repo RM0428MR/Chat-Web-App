@@ -13,12 +13,12 @@ const Harness = React.forwardRef<HTMLDivElement, { args: Args }>(({ args }, _fwd
     const { chatMessageRef, messageEndRef, sentinelRef, handleScroll } = useChatScroll(args);
     return (
         <div
-            ref={chatMessageRef as React.RefObject<HTMLDivElement>}
+            ref={chatMessageRef}
             onScroll={handleScroll}
             data-testid="container"
         >
-            <div ref={sentinelRef as React.RefObject<HTMLDivElement>} data-testid="sentinel" />
-            <div ref={messageEndRef as React.RefObject<HTMLDivElement>} data-testid="end" />
+            <div ref={sentinelRef} data-testid="sentinel" />
+            <div ref={messageEndRef} data-testid="end" />
         </div>
     );
 });

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import "./Chat.scss";
 import { ChatAttachmentPreview } from "./ChatAttachmentPreview";
 import { ChatHeader } from "./ChatHeader";
 import { ChatMessage } from "./ChatMessage";
 import { MentionAutocomplete } from "./MentionAutocomplete";
-import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutlined";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import { useAppSelector, useAppDispatch } from "../../app/hooks";
@@ -197,7 +198,12 @@ export const Chat = ({
     );
 
     const handleSendSuccess = useCallback(() => {
-        setInputText("");
+        // React 19 では form submit 配下の async callback からの setState が
+        // transition 扱いになり、controlled textarea の反映が遅延するケースがある。
+        // textarea を確実に空文字へ同期反映するため flushSync で強制する。
+        flushSync(() => {
+            setInputText("");
+        });
         setReplyTarget(null);
     }, [setInputText]);
 

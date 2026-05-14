@@ -50,7 +50,7 @@ describe("Modal", () => {
                 open
                 title="Focus test"
                 onClose={noop}
-                initialFocusRef={initialFocusRef as React.RefObject<HTMLElement>}
+                initialFocusRef={initialFocusRef as React.RefObject<HTMLElement | null>}
             >
                 <input ref={initialFocusRef} aria-label="initial" />
             </Modal>,

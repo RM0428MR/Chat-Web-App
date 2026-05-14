@@ -58,9 +58,14 @@ export class ChannelSettingsModal {
 
     async deleteChannel() {
         await expect(this.dialog).toBeVisible();
-        await this.deleteButton.click();
+        // React 19 + StrictMode 下では `<dialog>` 内の effect が double-invoke
+        // されてボタン要素が一瞬 detach/reattach するため、 default の click
+        // (visible / enabled / stable wait) では "element was detached" で
+        // 落ちることがある。stability チェックを skip する `force: true` で
+        // 描画タイミングに依存させない。
+        await this.deleteButton.click({ force: true });
         await expect(this.confirmDialog).toBeVisible();
-        await this.confirmDeleteButton.click();
+        await this.confirmDeleteButton.click({ force: true });
         // 親ダイアログは onClose() により閉じる。
         await expect(this.dialog).toBeHidden();
     }
